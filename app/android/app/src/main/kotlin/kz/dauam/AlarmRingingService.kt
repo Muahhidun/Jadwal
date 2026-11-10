@@ -11,6 +11,7 @@ import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -19,6 +20,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 
 class AlarmRingingService : Service() {
     private var player: MediaPlayer? = null
@@ -71,15 +73,12 @@ class AlarmRingingService : Service() {
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val descriptor = resources.openRawResourceFd(R.raw.dauam_wake)
-        player = MediaPlayer().apply {
-            setAudioAttributes(attributes)
-            setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
-            isLooping = true
-            prepare()
-            start()
-        }
-        descriptor.close()
+        player = runCatching { createPlayer(attributes, useBundledSound = true) }
+            .onFailure { Log.e(tag, "Не удалось проиграть звук Dauam, берём системный", it) }
+            .getOrNull()
+            ?: runCatching { createPlayer(attributes, useBundledSound = false) }
+                .onFailure { Log.e(tag, "Системный звук будильника тоже не проигрывается", it) }
+                .getOrNull()
 
         vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager)
@@ -97,6 +96,37 @@ class AlarmRingingService : Service() {
         } else {
             @Suppress("DEPRECATION")
             vibrator?.vibrate(pattern, 0)
+        }
+    }
+
+    private fun createPlayer(attributes: AudioAttributes, useBundledSound: Boolean): MediaPlayer {
+        val created = MediaPlayer()
+        try {
+            created.setAudioAttributes(attributes)
+            if (useBundledSound) {
+                resources.openRawResourceFd(R.raw.dauam_wake).use { descriptor ->
+                    created.setDataSource(
+                        descriptor.fileDescriptor,
+                        descriptor.startOffset,
+                        descriptor.length,
+                    )
+                }
+            } else {
+                val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                created.setDataSource(this, uri)
+            }
+            created.isLooping = true
+            created.setOnErrorListener { _, what, extra ->
+                Log.e(tag, "MediaPlayer error what=$what extra=$extra")
+                false
+            }
+            created.prepare()
+            created.start()
+            return created
+        } catch (error: Throwable) {
+            created.release()
+            throw error
         }
     }
 
@@ -194,6 +224,7 @@ class AlarmRingingService : Service() {
     }
 
     companion object {
+        private const val tag = "DauamAlarm"
         private const val channelId = "dauam_native_alarm_v1"
         private const val notificationId = 7_501
         private const val maxRingDurationMillis = 10 * 60 * 1000L

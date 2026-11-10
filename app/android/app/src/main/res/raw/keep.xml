@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Звуки уведомлений подключаются по имени (getIdentifier), поэтому сжатие
+     ресурсов в release-сборке считает их неиспользуемыми и удаляет. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/dauam_*" />
