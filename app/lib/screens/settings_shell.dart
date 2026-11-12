@@ -59,9 +59,9 @@ class _DauamSettingsBackdrop extends StatelessWidget {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color.lerp(palette.top, c.bg, .16)!.withValues(alpha: .995),
-            Color.lerp(palette.middle, c.bg, .38)!.withValues(alpha: .998),
-            Color.lerp(palette.bottom, c.bg, .54)!,
+            Color.lerp(palette.top, c.bg, .46)!.withValues(alpha: .995),
+            Color.lerp(palette.middle, c.bg, .62)!.withValues(alpha: .998),
+            Color.lerp(palette.bottom, c.bg, .74)!,
           ],
         ),
       ),

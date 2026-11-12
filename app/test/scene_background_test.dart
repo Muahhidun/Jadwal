@@ -97,6 +97,55 @@ void main() {
     }
   });
 
+  test('текст читаем в любую минуту суток: карточки, нижняя панель, шторка', () {
+    // Рассвет около 06:47 при Фаджре 05:50 и восходе 07:20 давал серое на
+    // сером (около 4.3:1). Проходим сутки поминутно для разных расписаний.
+    final schedules = <DayTimes>[
+      times,
+      DayTimes(
+        date: DateTime(2026, 11, 12),
+        times: const {
+          Prayer.fajr: 350,
+          Prayer.sunrise: 440,
+          Prayer.dhuhr: 723,
+          Prayer.asr: 888,
+          Prayer.maghrib: 996,
+          Prayer.isha: 1086,
+        },
+      ),
+    ];
+    for (final schedule in schedules) {
+      for (var minute = 0; minute < 24 * 60; minute += 1) {
+        final palette = daySurfacePalette(schedule, minute * 60);
+        final c = palette.colors;
+        final cards = [
+          compositeOver(palette.surface, palette.top),
+          compositeOver(palette.surface, palette.middle),
+          compositeOver(palette.surface, palette.bottom),
+        ];
+        final dock = [
+          compositeOver(palette.dock, palette.middle),
+          compositeOver(palette.dock, palette.bottom),
+        ];
+        final sheet = [
+          Color.lerp(palette.top, c.bg, .46)!,
+          Color.lerp(palette.middle, c.bg, .62)!,
+          Color.lerp(palette.bottom, c.bg, .74)!,
+        ];
+        double worst(Color text, List<Color> backgrounds) => backgrounds
+            .map((background) => colorContrastRatio(text, background))
+            .reduce((a, b) => a < b ? a : b);
+
+        final reason = '${schedule.date.month}/$minute мин';
+        expect(worst(c.ink, cards), greaterThanOrEqualTo(9.9), reason: reason);
+        expect(worst(c.sub, cards), greaterThanOrEqualTo(9.9), reason: reason);
+        expect(worst(c.faint, cards), greaterThanOrEqualTo(6.9), reason: reason);
+        expect(worst(c.ink, dock), greaterThanOrEqualTo(9.9), reason: reason);
+        expect(worst(c.ink, sheet), greaterThanOrEqualTo(4.5), reason: reason);
+      }
+    }
+  });
+
   test('текст карточек остаётся читаемым вокруг Магриба', () {
     for (final offset in [-30, -25, -15, 0, 15]) {
       final palette = daySurfacePalette(

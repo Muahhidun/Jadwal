@@ -381,6 +381,41 @@ Color _ensureContrast(
   return Color.lerp(color, endpoint, high)!;
 }
 
+/// Целевые контрасты текста на стекле: основной и вторичный — сильно выше
+/// минимума WCAG 4.5:1: на рассвете экран часто тусклый (автояркость), и запас
+/// нужен, чтобы текст не выглядел «серым на сером».
+const double _bodyContrast = 10.0;
+const double _faintContrast = 7.0;
+
+/// Лучший достижимый контраст ([endpoint] — самый тёмный/светлый текст) на
+/// фоне [backgrounds] с наложенным [layer] должен быть не ниже порога. Если
+/// ниже, двигаем стекло к [anchor] (непрозрачному полюсу) минимально нужным
+/// шагом. Слой, который уже достаточно контрастен, возвращается без изменений.
+Color _strengthenLayer(
+  Color layer,
+  Color anchor,
+  List<Color> backgrounds,
+  Color endpoint, {
+  double target = 11.0,
+}) {
+  double score(Color candidate) => _minimumContrast(endpoint, [
+    for (final background in backgrounds) compositeOver(candidate, background),
+  ]);
+  if (score(layer) >= target) return layer;
+
+  var low = 0.0;
+  var high = 1.0;
+  for (var i = 0; i < 14; i++) {
+    final t = (low + high) / 2;
+    if (score(Color.lerp(layer, anchor, t)!) >= target) {
+      high = t;
+    } else {
+      low = t;
+    }
+  }
+  return Color.lerp(layer, anchor, high)!;
+}
+
 DaySurfacePalette daySurfacePalette(DayTimes t, int nowSec) {
   final sky = _skyAt(t, nowSec ~/ 60);
   final fajrSec = t.times[Prayer.fajr]! * 60;
@@ -464,38 +499,85 @@ DaySurfacePalette daySurfacePalette(DayTimes t, int nowSec) {
     const Color(0xA6172228),
     surfaceBlend,
   )!;
-  final surface = baseSurface.withValues(
+  final softSurface = baseSurface.withValues(
     alpha: (baseSurface.a + 0.18 * twilightReadability).clamp(0.0, 1.0),
   );
-  final cardBackgrounds = [
-    compositeOver(surface, top),
-    compositeOver(surface, middle),
-    compositeOver(surface, bottom),
+  List<Color> over(Color layer, Iterable<Color> backgrounds) => [
+    for (final background in backgrounds) compositeOver(layer, background),
   ];
 
   // Не интерполируем светлый и тёмный текст через средне-серый: именно эта
   // промежуточная смесь теряла читаемость. Выбираем полярность по худшему из
-  // трёх участков градиента, затем аккуратно усиливаем каждый смысловой цвет
-  // до 4.5:1 на фактической (уже скомпонованной) подложке.
+  // трёх участков градиента.
   const darkEndpoint = Color(0xFF05090C);
   const lightEndpoint = Color(0xFFFCFAF4);
-  final darkScore = _minimumContrast(darkEndpoint, cardBackgrounds);
-  final lightScore = _minimumContrast(lightEndpoint, cardBackgrounds);
+  final softBackgrounds = over(softSurface, [top, middle, bottom]);
+  final darkScore = _minimumContrast(darkEndpoint, softBackgrounds);
+  final lightScore = _minimumContrast(lightEndpoint, softBackgrounds);
   final useDarkText = darkScore >= lightScore;
   final baseColors = useDarkText ? lightColors : darkColors;
   final endpoint = useDarkText ? darkEndpoint : lightEndpoint;
+
+  // На рассвете и в сумерках серо-розовое небо под полупрозрачным стеклом даёт
+  // подложку среднего тона: и тёмный, и светлый текст там упираются примерно в
+  // 4.3–4.5:1, что на телефоне читается как «серое на сером». Если лучший
+  // возможный контраст ниже порога, делаем стекло плотнее и сдвигаем его к
+  // светлому/тёмному полюсу ровно настолько, насколько нужно. Днём и ночью
+  // условие не срабатывает, и палитра остаётся прежней.
+  final surfaceAnchor = useDarkText
+      ? const Color(0xFFFAF7EF)
+      : const Color(0xFF111B21);
+  final surface = _strengthenLayer(
+    softSurface,
+    surfaceAnchor,
+    [top, middle, bottom],
+    endpoint,
+  );
+  final cardBackgrounds = over(surface, [top, middle, bottom]);
+
+  final softDock = Color.lerp(
+    const Color(0xC7F8F7F2),
+    const Color(0xB518232A),
+    surfaceBlend,
+  )!;
+  // На панели цвет текста отдельно не подтягивается, поэтому запас выше.
+  final dock = _strengthenLayer(softDock, surfaceAnchor, [
+    middle,
+    bottom,
+  ], endpoint, target: 16);
+
   final colors = JColors(
     bg: baseColors.bg,
-    ink: _ensureContrast(baseColors.ink, endpoint, cardBackgrounds),
-    sub: _ensureContrast(baseColors.sub, endpoint, cardBackgrounds),
-    faint: _ensureContrast(baseColors.faint, endpoint, cardBackgrounds),
+    ink: _ensureContrast(
+      baseColors.ink,
+      endpoint,
+      cardBackgrounds,
+      minimum: _bodyContrast,
+    ),
+    sub: _ensureContrast(
+      baseColors.sub,
+      endpoint,
+      cardBackgrounds,
+      minimum: _bodyContrast,
+    ),
+    faint: _ensureContrast(
+      baseColors.faint,
+      endpoint,
+      cardBackgrounds,
+      minimum: _faintContrast,
+    ),
     hair: _ensureContrast(
       baseColors.hair,
       endpoint,
       cardBackgrounds,
       minimum: 3,
     ),
-    gold: _ensureContrast(baseColors.gold, endpoint, cardBackgrounds),
+    gold: _ensureContrast(
+      baseColors.gold,
+      endpoint,
+      cardBackgrounds,
+      minimum: _faintContrast,
+    ),
     green: baseColors.green,
     gdim: baseColors.gdim,
     red: baseColors.red,
@@ -518,11 +600,7 @@ DaySurfacePalette daySurfacePalette(DayTimes t, int nowSec) {
       const Color(0x1FFFFFFF),
       surfaceBlend,
     )!,
-    dock: Color.lerp(
-      const Color(0xC7F8F7F2),
-      const Color(0xB518232A),
-      surfaceBlend,
-    )!,
+    dock: dock,
     dockBorder: Color.lerp(
       const Color(0xA8FFFFFF),
       const Color(0x2BFFFFFF),
