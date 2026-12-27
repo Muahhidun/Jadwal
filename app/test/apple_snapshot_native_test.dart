@@ -13,6 +13,7 @@ void main() {
       'swiftc',
       '-parse-as-library',
       'ios/DauamWatchShared/DauamWatchSnapshot.swift',
+      'ios/Runner/BackgroundCitySchedule.swift',
       'test/native/apple_snapshot_checks.swift',
       '-o',
       executable,
@@ -45,6 +46,11 @@ void main() {
     'heading-unavailable',
     'heading-invalid',
     'heading-ready',
+    'background-city-schedule',
+    'background-city-destination',
+    'background-city-incomplete-schedule',
+    'background-city-local-timezone',
+    'background-city-out-of-order',
   ]) {
     test(
       'Apple native snapshot: $name',

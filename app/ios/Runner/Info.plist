@@ -11,7 +11,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Определяет ваш город и направление Киблы для точного показа времен молитв.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Определяет ваш город и направление Киблы для точного показа времен молитв.</string>
+	<string>Если вы включили автосмену города, Дауам обновляет расписание намазов на виджетах iPhone и Apple Watch после поездки, даже когда приложение свёрнуто.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Dauam создаёт системный будильник, чтобы помочь вам проснуться к утренней молитве.</string>
 	<key>CFBundleDevelopmentRegion</key>

@@ -9,20 +9,24 @@ import '../screens/settings_shell.dart';
 
 /// Сервис авто-определения смены города и вежливого предложения обновить расписание
 class LocationCheckerService {
-  static bool _checkInFlight = false;
+  int _session = 0;
+  int? _checkingSession;
+  ({City current, City detected})? _pending;
+  bool _presenting = false;
+  bool get hasPending => _pending != null;
 
   /// Город, предложение которого человек уже закрыл («Оставить»). Его не
   /// повторяем, но другой город (новая поездка) снова вызывает подсказку.
   /// Раньше один показ блокировал проверки до полной выгрузки приложения,
   /// поэтому возвращение из фона в новом городе ничего не предлагало.
-  static String? _dismissedCityKey;
+  String? _dismissedCityKey;
 
-  static String _cityKey(City c) => '${c.source}:${c.name}';
+  static String _cityKey(City c) => '${c.source}:${c.latStr}:${c.lngStr}';
 
-  @visibleForTesting
-  static void resetForTest() {
-    _dismissedCityKey = null;
-    _checkInFlight = false;
+  /// Отбрасываем результаты проверок, начатых до ухода в фон.
+  void invalidate() {
+    _session++;
+    _pending = null;
   }
 
   /// Дальше этого от любого пункта справочника ДУМК — человек за пределами
@@ -41,39 +45,37 @@ class LocationCheckerService {
     return route != null && route.isCurrent;
   }
 
-  /// Проверяет текущее GPS-положение. Если ближайший город отличается от currentCity,
-  /// показывает эстетичный диалог с предложением сменить город.
-  static Future<void> checkLocationChange({
-    required BuildContext context,
+  /// Сохраняем свежий результат до возвращения на основной экран.
+  Future<void> checkLocationChange({
     required City currentCity,
-    required Function(City newCity) onCitySelected,
+    required String lang,
   }) async {
-    if (_checkInFlight) return;
-    _checkInFlight = true;
+    final session = _session;
+    if (_checkingSession == session || _presenting || hasPending) return;
+    _checkingSession = session;
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) return;
 
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) {
+      final perm = await Geolocator.checkPermission();
+      if (_session != session ||
+          (perm != LocationPermission.whileInUse &&
+              perm != LocationPermission.always)) {
         return;
       }
 
-      Position pos;
-      try {
-        pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 20),
-          ),
-        );
-      } catch (_) {
-        // Свежая точка не успела прийти (только что вернулись из фона) —
-        // берём последнюю известную, лучше устаревшая, чем никакой.
-        final last = await Geolocator.getLastKnownPosition();
-        if (last == null) return;
-        pos = last;
+      final requestedAt = DateTime.now();
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      if (_session != session ||
+          pos.timestamp.isBefore(
+            requestedAt.subtract(const Duration(seconds: 5)),
+          )) {
+        return;
       }
 
       final (nearest, km) = await CityRepository.nearestWithDistance(
@@ -95,8 +97,7 @@ class LocationCheckerService {
                 50) {
           return;
         }
-        if (!context.mounted) return;
-        final lang = AppScope.of(context).lang;
+        if (_session != session) return;
         final place = await PlaceNameApi.lookup(
           pos.latitude,
           pos.longitude,
@@ -114,33 +115,47 @@ class LocationCheckerService {
         );
       }
 
-      if (!context.mounted) return;
-      final changed =
-          detectedCity.name != currentCity.name ||
-          detectedCity.source != currentCity.source;
+      if (_session != session) return;
+      final changed = _cityKey(detectedCity) != _cityKey(currentCity);
       if (!changed) {
         // Вернулись в «свой» город — прежний отказ больше не нужен.
         _dismissedCityKey = null;
         return;
       }
       if (_dismissedCityKey == _cityKey(detectedCity)) return;
-      if (canPresentPrompt(context)) {
-        final selectedCity = await _showLocationPrompt(
-          context: context,
-          currentCity: currentCity,
-          detectedCity: detectedCity,
-        );
-        if (selectedCity != null) {
-          _dismissedCityKey = null;
-          if (context.mounted) onCitySelected(selectedCity);
-        } else {
-          _dismissedCityKey = _cityKey(detectedCity);
-        }
-      }
+      _pending = (current: currentCity, detected: detectedCity);
     } catch (_) {
-      // Игнорируем фоновые ошибки геолокации
+      // При недоступности свежей позиции оставляем выбранный город.
     } finally {
-      _checkInFlight = false;
+      if (_checkingSession == session) _checkingSession = null;
+    }
+  }
+
+  Future<void> presentPending({
+    required BuildContext context,
+    required AppState app,
+    required ValueChanged<City> onCitySelected,
+  }) async {
+    final pending = _pending;
+    if (pending == null || _presenting || !canPresentPrompt(context)) return;
+    _pending = null;
+    if (_cityKey(app.city) != _cityKey(pending.current)) return;
+    _presenting = true;
+    try {
+      final selectedCity = await _showLocationPrompt(
+        context: context,
+        currentCity: pending.current,
+        detectedCity: pending.detected,
+      );
+      if (!context.mounted || _cityKey(app.city) != _cityKey(pending.current)) {
+        return;
+      }
+      _dismissedCityKey = selectedCity == null
+          ? _cityKey(pending.detected)
+          : null;
+      if (selectedCity != null) onCitySelected(selectedCity);
+    } finally {
+      _presenting = false;
     }
   }
 

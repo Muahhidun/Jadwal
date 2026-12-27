@@ -17,6 +17,7 @@ import flutter_local_notifications
     }
 
     WatchSyncManager.shared.activate()
+    BackgroundCityMonitor.shared.restore()
 
     if let url = launchOptions?[.url] as? URL, url.scheme == "dauam" {
       LiveActivityManager.handleDeepLink(url.absoluteString)
@@ -61,6 +62,9 @@ import flutter_local_notifications
     }
     if let registrar = registry.registrar(forPlugin: "WidgetDataManager") {
       WidgetDataManager.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "BackgroundCityMonitor") {
+      BackgroundCityMonitor.shared.register(messenger: registrar.messenger())
     }
     if let registrar = registry.registrar(forPlugin: "AlarmManager") {
       AlarmManager.register(with: registrar)

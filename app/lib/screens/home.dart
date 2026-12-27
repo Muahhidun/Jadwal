@@ -9,6 +9,7 @@ import '../data/app_state.dart';
 import '../data/navigation_guide.dart';
 import '../i18n/strings.dart';
 import '../notifications/notifications.dart';
+import '../prayer/city.dart';
 import '../prayer/schedule.dart';
 import '../prayer/schedule_service.dart';
 import '../prayer/windows.dart';
@@ -32,6 +33,7 @@ import 'guided_spotlight.dart';
 
 import '../services/live_activity_service.dart';
 import '../services/alarm_service.dart';
+import '../services/background_city_service.dart';
 import '../services/location_checker_service.dart';
 import '../services/widget_data_service.dart';
 import 'swipe_lesson.dart';
@@ -56,10 +58,14 @@ class _HomeScreenState extends State<HomeScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   Timer? _ticker;
   Timer? _locationRecheck;
+  final _locationChecker = LocationCheckerService();
+  late bool _isForeground;
+  DateTime? _renderedMinute;
   String _lastNotifSig = '';
   String _lastLiveActivityMinute = '';
   String _lastWidgetSignature = '';
-  bool _widgetSyncInFlight = false;
+  bool _widgetSyncDirty = false;
+  String? _widgetInFlightSignature;
   bool _hasSwipedHaptic = false;
   double _dragStartProgress = 0.0;
   int _pageAnimationSerial = 0;
@@ -187,8 +193,13 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _isForeground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
     _listenToSiriChannel();
+    BackgroundCityService.listenForChanges(() {
+      if (mounted && _isForeground) _reloadForegroundData();
+    });
     // Тап по уведомлению, пока приложение в фоне, раньше терялся: открываем
     // чтение сразу. «Выполнено» из уведомления — обновляем экран и очередь.
     gNotifier?.onOpen = (target) {
@@ -206,9 +217,7 @@ class _HomeScreenState extends State<HomeScreen>
         if (mounted) _openReader(collectionId, initialIndex: index);
       },
     );
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    _startClock();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Permission is requested only by explicit onboarding/settings actions.
       if (!mounted) return;
@@ -249,45 +258,85 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      final pending = gNotifier?.pendingCollection;
-      if (pending != null && pending.isNotEmpty) {
-        gNotifier!.pendingCollection = null;
-        _openContent(pending);
-      }
-      // Дело могли отметить кнопкой в уведомлении, пока приложение спало.
-      final app = AppScope.of(context);
-      app.reloadFromDisk().then((_) {
-        if (mounted) syncNotifications(app, ScheduleScope.of(context));
-      });
-      _checkSiriTarget();
-      _checkAlarmTarget();
-      _checkLocationChange();
-      // Сразу после возврата из фона GPS мог ещё отдавать старую точку из
-      // прежнего города — повторяем проверку, когда определение успеет.
+    _isForeground = state == AppLifecycleState.resumed;
+    if (!_isForeground) {
+      _ticker?.cancel();
       _locationRecheck?.cancel();
-      _locationRecheck = Timer(
-        const Duration(seconds: 25),
-        _checkLocationChange,
-      );
-      LiveActivityService.claimPendingDeepLink();
-      if (mounted) {
-        AlarmService.sync(AppScope.of(context), ScheduleScope.of(context));
+      if (state != AppLifecycleState.inactive) _locationChecker.invalidate();
+      return;
+    }
+    _startClock();
+    setState(() {});
+    final pending = gNotifier?.pendingCollection;
+    if (pending != null && pending.isNotEmpty) {
+      gNotifier!.pendingCollection = null;
+      _openContent(pending);
+    }
+    // Дело могли отметить кнопкой в уведомлении, пока приложение спало.
+    _reloadForegroundData(checkLocation: true);
+    _checkSiriTarget();
+    _checkAlarmTarget();
+    // Повторяем один раз, если после возврата не получили свежую точку.
+    _locationRecheck?.cancel();
+    _locationRecheck = Timer(const Duration(seconds: 25), _checkLocationChange);
+    LiveActivityService.claimPendingDeepLink();
+  }
+
+  Future<void> _reloadForegroundData({bool checkLocation = false}) async {
+    final app = AppScope.of(context);
+    final before = ScheduleService.cityKey(app.city);
+    await app.reloadFromDisk();
+    if (!mounted || !_isForeground) return;
+    final schedule = ScheduleScope.of(context);
+    if (ScheduleService.cityKey(app.city) != before) {
+      _locationChecker.invalidate();
+      _lastLiveActivityMinute = '';
+    }
+    syncNotifications(app, schedule);
+    if (checkLocation) _checkLocationChange();
+  }
+
+  DateTime _minuteOf(DateTime now) =>
+      DateTime(now.year, now.month, now.day, now.hour, now.minute);
+
+  void _startClock() {
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || !_isForeground) return;
+      final now = ScheduleScope.of(context).now();
+      // Расписание и календарь читают время с точностью до минуты.
+      final timerVisible = _p.value > -0.9 && _p.value < 1;
+      if (timerVisible || _renderedMinute != _minuteOf(now)) {
+        setState(() {});
       }
+    });
+  }
+
+  Future<void> _checkLocationChange() async {
+    if (!mounted || !_isForeground) return;
+    final backgroundCity = await BackgroundCityService.refresh();
+    if (!mounted || !_isForeground) return;
+    if (backgroundCity.enabled &&
+        backgroundCity.authorized &&
+        backgroundCity.available) {
+      _locationChecker.invalidate();
+      return;
+    }
+    final app = AppScope.of(context);
+    await _locationChecker.checkLocationChange(
+      currentCity: app.city,
+      lang: app.lang,
+    );
+    if (mounted && _isForeground && _locationChecker.hasPending) {
+      setState(() {});
     }
   }
 
-  void _checkLocationChange() {
-    if (!mounted) return;
-    LocationCheckerService.checkLocationChange(
-      context: context,
-      currentCity: AppScope.of(context).city,
-      onCitySelected: (newCity) {
-        if (!mounted) return;
-        AppScope.of(context).setCity(newCity);
-        syncNotifications(AppScope.of(context), ScheduleScope.of(context));
-      },
-    );
+  void _applyLocatedCity(City city) {
+    final app = AppScope.of(context);
+    app.setCity(city);
+    // Изменение AppScope обновит расписание, уведомления и виджеты.
+    _lastLiveActivityMinute = '';
   }
 
   void _checkSiriTarget() async {
@@ -412,16 +461,27 @@ class _HomeScreenState extends State<HomeScreen>
     final prayerTimes = Prayer.values
         .map((prayer) => times.times[prayer])
         .join(',');
+    final city = app.city;
     final signature =
-        '${AppState.dayKey(now)}|${app.city.latStr}|${app.city.lngStr}|'
+        '${AppState.dayKey(now)}|${city.name}|${city.latStr}|${city.lngStr}|'
         '${app.lang}|$prayerTimes|${done.$1}/${done.$2}|'
         '${app.isDone('morning')}:${app.isDone('kahf')}:'
         '${app.isDone('evening')}:${app.isDone('dua')}|$custom';
-    if (signature == _lastWidgetSignature || _widgetSyncInFlight) return;
-    _widgetSyncInFlight = true;
+    if (_widgetInFlightSignature != null) {
+      if (signature != _widgetInFlightSignature) _widgetSyncDirty = true;
+      return;
+    }
+    if (signature == _lastWidgetSignature) return;
+    _widgetInFlightSignature = signature;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
-        _widgetSyncInFlight = false;
+      if (!mounted) return;
+      // Город мог смениться между построением кадра и записью снимка.
+      final currentCity = app.city;
+      if (currentCity.name != city.name ||
+          ScheduleService.cityKey(currentCity) !=
+              ScheduleService.cityKey(city)) {
+        _widgetInFlightSignature = null;
+        setState(() {});
         return;
       }
       final saved = await WidgetDataService.sync(
@@ -435,7 +495,11 @@ class _HomeScreenState extends State<HomeScreen>
       if (mounted && saved) {
         _lastWidgetSignature = signature;
       }
-      _widgetSyncInFlight = false;
+      _widgetInFlightSignature = null;
+      if (mounted && _widgetSyncDirty) {
+        _widgetSyncDirty = false;
+        setState(() {});
+      }
     });
   }
 
@@ -444,8 +508,10 @@ class _HomeScreenState extends State<HomeScreen>
     WidgetsBinding.instance.removeObserver(this);
     gNotifier?.onOpen = null;
     gNotifier?.onTaskChanged = null;
+    BackgroundCityService.listenForChanges(null);
     _ticker?.cancel();
     _locationRecheck?.cancel();
+    _locationChecker.invalidate();
     _p.dispose();
     super.dispose();
   }
@@ -483,6 +549,23 @@ class _HomeScreenState extends State<HomeScreen>
     // независимо от темы приложения. Сменные фоны придут в настройки позже.
     const c = JColors.dark;
     final now = schedule.now();
+    _renderedMinute = _minuteOf(now);
+    final backgroundCity = BackgroundCityService.status.value;
+    if (_locationChecker.hasPending &&
+        !(backgroundCity.enabled &&
+            backgroundCity.authorized &&
+            backgroundCity.available) &&
+        _isForeground &&
+        ModalRoute.isCurrentOf(context) == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_isForeground) return;
+        _locationChecker.presentPending(
+          context: context,
+          app: app,
+          onCitySelected: _applyLocatedCity,
+        );
+      });
+    }
     final t = schedule.timesFor(app.city, now);
     final nowSec = now.hour * 3600 + now.minute * 60 + now.second;
     final nowMin = nowSec ~/ 60;

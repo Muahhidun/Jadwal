@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../data/app_state.dart';
 import '../prayer/city.dart';
 import '../prayer/geo.dart';
+import '../services/background_city_service.dart';
 import '../theme/tokens.dart';
 import 'settings_shell.dart';
 
@@ -24,16 +25,30 @@ class CityPicker extends StatefulWidget {
   State<CityPicker> createState() => _CityPickerState();
 }
 
-class _CityPickerState extends State<CityPicker> {
+class _CityPickerState extends State<CityPicker> with WidgetsBindingObserver {
   final _controller = TextEditingController();
   final _focus = FocusNode();
   List<City> _results = const [];
   bool _searching = false;
   bool _detecting = false;
+  bool _changingMode = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    BackgroundCityService.refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) BackgroundCityService.refresh();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -93,7 +108,40 @@ class _CityPickerState extends State<CityPicker> {
     }
   }
 
-  void _pick(City city) {
+  Future<bool> _setAutomatic(bool enabled) async {
+    if (_changingMode) return false;
+    setState(() {
+      _changingMode = true;
+      _error = null;
+    });
+    try {
+      await BackgroundCityService.setEnabled(enabled);
+      return true;
+    } on PlatformException {
+      if (mounted) _showModeError();
+      return false;
+    } on MissingPluginException {
+      if (mounted) _showModeError();
+      return false;
+    } finally {
+      if (mounted) setState(() => _changingMode = false);
+    }
+  }
+
+  void _showModeError() {
+    _error = AppScope.of(context).lang == 'kz'
+        ? 'Қала режимін өзгерту мүмкін болмады.'
+        : 'Не удалось изменить режим выбора города.';
+  }
+
+  Future<void> _pick(City city) async {
+    if (_changingMode) return;
+    if (BackgroundCityService.supported) {
+      // A missing native bridge still leaves the ordinary city picker usable.
+      final status = await BackgroundCityService.refresh();
+      if (!mounted || (status.enabled && !await _setAutomatic(false))) return;
+    }
+    if (!mounted) return;
     AppScope.of(context).setCity(city);
     HapticFeedback.mediumImpact();
     Navigator.of(context, rootNavigator: true).pop();
@@ -204,6 +252,36 @@ class _CityPickerState extends State<CityPicker> {
                             : null,
                         onTap: _detecting ? null : _detect,
                       ),
+                      if (BackgroundCityService.supported)
+                        ValueListenableBuilder<BackgroundCityStatus>(
+                          valueListenable: BackgroundCityService.status,
+                          builder: (context, status, _) => Column(
+                            children: [
+                              DauamSwitchRow(
+                                key: const ValueKey('background-city-switch'),
+                                icon: CupertinoIcons.location_circle,
+                                title: kz
+                                    ? 'Қаланы фонда ауыстыру'
+                                    : 'Автосмена города в фоне',
+                                subtitle: kz
+                                    ? 'Сапардан кейін iPhone және Apple Watch виджеттеріндегі кестені жаңартады. «Әрқашан» рұқсаты қажет. Қаланы қолмен таңдау режимді өшіреді.'
+                                    : 'Обновляет расписание на виджетах iPhone и Apple Watch после поездки. Нужен доступ «Всегда». Ручной выбор города выключает режим.',
+                                value: status.enabled,
+                                onChanged: _setAutomatic,
+                              ),
+                              if (status.enabled && !status.authorized)
+                                DauamSettingsRow(
+                                  title: kz
+                                      ? 'iOS баптауларында рұқсат беру'
+                                      : 'Разрешить в настройках iOS',
+                                  subtitle: kz
+                                      ? 'Геолокация → Әрқашан'
+                                      : 'Геопозиция → Всегда',
+                                  onTap: BackgroundCityService.openSettings,
+                                ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                   if (_error != null)

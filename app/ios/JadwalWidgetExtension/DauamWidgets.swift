@@ -550,6 +550,19 @@ private struct DauamTasksView: View {
   }
 }
 
+/// Keep the saved schedule's city next to the prayer time on the Lock Screen.
+private struct DauamAccessoryCity: View {
+  let city: String
+  var size: CGFloat = 11
+
+  var body: some View {
+    Text(city)
+      .font(.system(size: size, weight: .semibold, design: .rounded))
+      .lineLimit(1)
+      .minimumScaleFactor(0.8)
+  }
+}
+
 private struct DauamAccessoryView: View {
   @Environment(\.widgetFamily) private var family
   let entry: DauamEntry
@@ -561,23 +574,11 @@ private struct DauamAccessoryView: View {
     Group {
       switch family {
       case .accessoryInline:
-        if let called {
+        if let currentPrayer {
           Label {
-            HStack(spacing: 3) {
-              Text(entry.snapshot.isKazakh ? "Азаннан кейін" : "После азана")
-              Text(called.date, style: .timer)
-            }
+            Text("\(entry.snapshot.city) · \(currentPrayer.time)")
           } icon: {
-            Image(systemName: called.symbol)
-          }
-        } else if let next {
-          Label {
-            HStack(spacing: 3) {
-              Text(entry.snapshot.until(next))
-              Text(next.date, style: .timer)
-            }
-          } icon: {
-            Image(systemName: next.symbol)
+            Image(systemName: currentPrayer.symbol)
           }
         } else {
           Label(entry.snapshot.openDauam, systemImage: "moon.stars.fill")
@@ -592,8 +593,11 @@ private struct DauamAccessoryView: View {
             Text(currentPrayer?.time ?? "—")
               .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
               .minimumScaleFactor(0.7)
+            if currentPrayer != nil {
+              DauamAccessoryCity(city: entry.snapshot.city, size: 8)
+            }
           }
-          .accessibilityLabel(currentPrayer.map { "\($0.title) \($0.time)" } ?? entry.snapshot.openDauam)
+          .accessibilityLabel(currentPrayer.map { "\(entry.snapshot.city), \($0.title) \($0.time)" } ?? entry.snapshot.openDauam)
         }
 
       default:
@@ -601,6 +605,7 @@ private struct DauamAccessoryView: View {
         if let called {
           HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
+              DauamAccessoryCity(city: entry.snapshot.city)
               Text(entry.snapshot.isKazakh ? "АЗАННАН КЕЙІН" : "ПОСЛЕ АЗАНА")
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .lineLimit(1)
@@ -627,6 +632,7 @@ private struct DauamAccessoryView: View {
         } else if let next {
           HStack(alignment: .center, spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
+              DauamAccessoryCity(city: entry.snapshot.city)
               Text(entry.snapshot.until(next, uppercase: true))
                 .font(.system(size: 11, weight: .bold, design: .rounded))
                 .lineLimit(1)
@@ -682,6 +688,7 @@ private struct DauamAccessoryFullTimerView: View {
     Group {
       if let called {
         VStack(alignment: .leading, spacing: 0) {
+          DauamAccessoryCity(city: entry.snapshot.city, size: 12)
           HStack(spacing: 4) {
             Image(systemName: called.symbol)
               .font(.system(size: 10, weight: .bold))
@@ -693,17 +700,10 @@ private struct DauamAccessoryFullTimerView: View {
             .font(.system(size: 24, weight: .heavy, design: .rounded).monospacedDigit())
             .lineLimit(1)
             .minimumScaleFactor(0.70)
-          HStack(spacing: 3) {
-            Image(systemName: "location.fill")
-              .font(.system(size: 7, weight: .semibold))
-            Text(entry.snapshot.city)
-              .font(.system(size: 9, weight: .semibold, design: .rounded))
-              .lineLimit(1)
-          }
-          .foregroundStyle(.secondary)
         }
       } else if let next {
         VStack(alignment: .leading, spacing: 0) {
+          DauamAccessoryCity(city: entry.snapshot.city, size: 12)
           HStack(spacing: 4) {
             Image(systemName: next.symbol)
               .font(.system(size: 10, weight: .bold))
@@ -715,14 +715,6 @@ private struct DauamAccessoryFullTimerView: View {
             .font(.system(size: 24, weight: .heavy, design: .rounded).monospacedDigit())
             .lineLimit(1)
             .minimumScaleFactor(0.70)
-          HStack(spacing: 3) {
-            Image(systemName: "location.fill")
-              .font(.system(size: 7, weight: .semibold))
-            Text(entry.snapshot.city)
-              .font(.system(size: 9, weight: .semibold, design: .rounded))
-              .lineLimit(1)
-          }
-          .foregroundStyle(.secondary)
         }
       } else {
         Text(entry.snapshot.openDauam)
@@ -743,6 +735,7 @@ private struct DauamAccessoryWorshipView: View {
     Group {
       if let next {
         VStack(alignment: .leading, spacing: 2) {
+          DauamAccessoryCity(city: entry.snapshot.city)
           HStack(spacing: 4) {
             Image(systemName: next.symbol)
               .font(.system(size: 11, weight: .bold))

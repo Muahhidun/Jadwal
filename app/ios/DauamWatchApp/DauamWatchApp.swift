@@ -13,6 +13,9 @@ struct DauamWatchApp: App {
       DauamWatchRootView()
         .environmentObject(model)
     }
+    .backgroundTask(.watchConnectivity) {
+      await WatchConnectivityReceiver.shared.receiveInBackground()
+    }
   }
 }
 

@@ -49,6 +49,10 @@ struct DauamWatchSnapshot: Codable, Hashable {
   /// содержат — тогда экран Киблы просит открыть приложение на iPhone.
   let lat: Double?
   let lng: Double?
+  /// Prayer data can be refreshed independently of the day's task snapshot.
+  var updatedAt: Double? = nil
+
+  var revisionTime: Double { updatedAt ?? generatedAt }
 
   var isKazakh: Bool { language == "kz" }
 
@@ -60,6 +64,7 @@ struct DauamWatchSnapshot: Codable, Hashable {
 
   var isSupported: Bool {
     (1...2).contains(schemaVersion) && generatedAt.isFinite && generatedAt > 0 &&
+      revisionTime.isFinite && revisionTime >= generatedAt &&
       prayers.allSatisfy { $0.timestamp.isFinite && $0.timestamp > 0 }
   }
 
@@ -81,7 +86,7 @@ struct DauamWatchSnapshot: Codable, Hashable {
     return .init(
       schemaVersion: schemaVersion, generatedAt: generatedAt, language: language,
       city: city, dateLabel: formatter.string(from: date), prayers: prayers,
-      tasks: [], taskDone: 0, taskTotal: 0, lat: lat, lng: lng
+      tasks: [], taskDone: 0, taskTotal: 0, lat: lat, lng: lng, updatedAt: updatedAt
     )
   }
 
@@ -268,7 +273,8 @@ enum DauamWatchSnapshotStore {
       let data = json.data(using: .utf8),
       let snapshot = try? JSONDecoder().decode(DauamWatchSnapshot.self, from: data),
       snapshot.isSupported,
-      let defaults
+      let defaults,
+      snapshot.revisionTime >= load(defaults: defaults).revisionTime
     else {
       return false
     }

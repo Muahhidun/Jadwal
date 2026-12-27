@@ -4,8 +4,8 @@ import WidgetKit
 
 /// Мост Flutter → WidgetKit.
 public final class WidgetDataManager: NSObject, FlutterPlugin {
-  static let appGroup = "group.kz.dauam.shared"
-  static let snapshotKey = "widget_snapshot_v1"
+  static let appGroup = DauamWatchConstants.appGroup
+  static let snapshotKey = DauamWatchConstants.snapshotKey
   static var channel: FlutterMethodChannel?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
@@ -55,7 +55,16 @@ public final class WidgetDataManager: NSObject, FlutterPlugin {
       )
       return
     }
-    guard let defaults = UserDefaults(suiteName: Self.appGroup) else {
+    let city = BackgroundPrayerCity.selected(in: .standard)
+    if BackgroundCityMonitor.shared.hasAutomaticCity,
+       let data = json.data(using: .utf8),
+       let snapshot = try? JSONDecoder().decode(DauamWatchSnapshot.self, from: data),
+       (snapshot.lat != Double(city.latitude) || snapshot.lng != Double(city.longitude)) {
+      // Flutter may still be rendering the previous city during resume.
+      result(FlutterError(code: "CITY_CHANGED", message: nil, details: nil))
+      return
+    }
+    guard Self.publish(snapshot: json) else {
       result(
         FlutterError(
           code: "APP_GROUP_UNAVAILABLE",
@@ -66,12 +75,15 @@ public final class WidgetDataManager: NSObject, FlutterPlugin {
       return
     }
 
-    defaults.set(json, forKey: Self.snapshotKey)
-    defaults.synchronize()
+    result(nil)
+  }
+
+  static func publish(snapshot json: String) -> Bool {
+    guard DauamWatchSnapshotStore.save(json: json) else { return false }
     if #available(iOS 14.0, *) {
       WidgetCenter.shared.reloadAllTimelines()
     }
     WatchSyncManager.shared.push(snapshot: json)
-    result(nil)
+    return true
   }
 }

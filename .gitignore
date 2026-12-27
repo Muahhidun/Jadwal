@@ -14,3 +14,4 @@ app/android/build/
 **/xcuserdata/
 *.xcuserstate
 store/screenshots/variants/
+store/android/
