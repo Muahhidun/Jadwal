@@ -32,7 +32,13 @@ final dir = lang == 'ru' ? 'raw2' : 'raw2$lang';
 
 const times = [390, 490, 735, 845, 965, 1060];
 
-Future<dynamic> open(WidgetTester t, DateTime now, String scene) async {
+Future<dynamic> open(
+  WidgetTester t,
+  DateTime now,
+  String scene, {
+  City city = kDefaultCity,
+  List<int> dayTimes = times,
+}) async {
   t.view.physicalSize = const Size(1290, 2796);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.resetPhysicalSize);
@@ -46,7 +52,13 @@ Future<dynamic> open(WidgetTester t, DateTime now, String scene) async {
     'lang': lang,
     'dayLayout': 'pages',
     'homeScene': scene,
-    'done:${AppState.dayKey(now)}': now.hour >= 12 ? ['morning'] : <String>[],
+    'cityName': city.name,
+    'cityLatStr': city.latStr,
+    'cityLngStr': city.lngStr,
+    'cityRegion': city.region,
+    'done:${AppState.dayKey(now)}': now.hour >= 12 && now.month == 11
+        ? ['morning']
+        : <String>[],
   };
   for (final d in [2, 3, 4, 5, 6, 7, 8, 9]) {
     prefs['done:${AppState.dayKey(DateTime(2026, 11, d))}'] =
@@ -78,8 +90,10 @@ Future<dynamic> open(WidgetTester t, DateTime now, String scene) async {
     await SharedPreferences.getInstance(),
     now: () => now,
   );
-  schedule.preload(kDefaultCity, 2026, {
-    for (var d = 1; d <= 30; d++) '2026-11-${d.toString().padLeft(2, '0')}': times,
+  schedule.preload(city, 2026, {
+    for (final m in [11, 12])
+      for (var d = 1; d <= (m == 11 ? 30 : 31); d++)
+        '2026-$m-${d.toString().padLeft(2, '0')}': dayTimes,
   });
   await t.runAsync(AdhkarRepository.load);
   await t.pumpWidget(JadwalApp(state: app, schedule: schedule));
@@ -118,6 +132,18 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     });
   }
+  // Карточка «город меняется сам»: Астана, времена ДУМК на 27.12.2026.
+  testWidgets('travel-home', (t) async {
+    await open(
+      t,
+      DateTime(2026, 12, 27, 15, 49, 48),
+      'astana',
+      city: kMajorCities[1],
+      dayTimes: const [395, 493, 740, 872, 978, 1076],
+    );
+    await shot(t, 'travel-home');
+    await t.pumpWidget(const SizedBox.shrink());
+  });
   for (final (name, now) in [
     ('today-day', DateTime(2026, 11, 13, 12, 5)),
     ('today-night', DateTime(2026, 11, 13, 19, 40)),
