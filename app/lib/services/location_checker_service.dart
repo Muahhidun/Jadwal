@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import '../data/app_state.dart';
-import '../prayer/aladhan.dart';
 import '../prayer/city.dart';
+import '../prayer/geo.dart';
 import '../screens/location_change_prompt.dart';
 import '../screens/settings_shell.dart';
 
@@ -28,11 +28,6 @@ class LocationCheckerService {
     _session++;
     _pending = null;
   }
-
-  /// Дальше этого от любого пункта справочника ДУМК — человек за пределами
-  /// Казахстана (у границы, например в Ташкенте или Бишкеке, ближайшее село
-  /// справочника рядом, и его времена практически те же).
-  static const _abroadKm = 120.0;
 
   /// Фоновая проверка GPS может завершиться уже после того, как
   /// пользователь открыл настройки или читалку. Новый modal route в этот
@@ -84,7 +79,7 @@ class LocationCheckerService {
       );
 
       City detectedCity = nearest;
-      if (km > _abroadKm) {
+      if (km > Geo.abroadKm) {
         // За границей: справочник ДУМК не подходит, нужен местный расчёт.
         // Уже стоим на этом месте — ничего не предлагаем.
         if (currentCity.isLocalCalc &&
@@ -98,20 +93,10 @@ class LocationCheckerService {
           return;
         }
         if (_session != session) return;
-        final place = await PlaceNameApi.lookup(
+        detectedCity = await Geo.cityAt(
           pos.latitude,
           pos.longitude,
-          lang,
-        );
-        // Координаты места за границей округляем до ~1 км: для времён намаза
-        // точнее не нужно, а отправлять точную позицию незачем. (Координаты
-        // ДУМК внутри Казахстана НЕ округляются никогда — это другой путь.)
-        detectedCity = City(
-          place?.city ?? (lang == 'kz' ? 'Қазіргі орын' : 'Текущее место'),
-          pos.latitude.toStringAsFixed(2),
-          pos.longitude.toStringAsFixed(2),
-          region: place?.country ?? '',
-          source: City.sourceLocal,
+          lang: lang,
         );
       }
 

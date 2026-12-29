@@ -8,6 +8,7 @@ import 'screens/onboarding.dart';
 import 'services/orientation_service.dart';
 import 'theme/tokens.dart';
 import 'theme/system_bars.dart';
+import 'theme/text_scale.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,9 +45,11 @@ class JadwalApp extends StatelessWidget {
             themeMode: state.themeMode,
             theme: _theme(JColors.light, Brightness.light),
             darkTheme: _theme(JColors.dark, Brightness.dark),
-            builder: (context, child) => JSystemBars(
-              darkIcons: Theme.of(context).brightness == Brightness.light,
-              child: child ?? const SizedBox.shrink(),
+            builder: (context, child) => FixedTextScale(
+              child: JSystemBars(
+                darkIcons: Theme.of(context).brightness == Brightness.light,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
             home: state.onboardingDone
                 ? const HomeScreen()

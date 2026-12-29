@@ -76,10 +76,16 @@ class PlaceNameApi {
         '&accept-language=${lang == 'kz' ? 'kk,ru' : 'ru'}',
       );
       final resp = await http
-          .get(url, headers: {'User-Agent': 'Dauam/1.0 (muahhidun@gmail.com)'})
+          .get(
+            url,
+            headers: {
+              'User-Agent':
+                  'Dauam/1.0 (+https://apps.apple.com/app/id6804798418)',
+            },
+          )
           .timeout(const Duration(seconds: 12));
       if (resp.statusCode != 200) return null;
-      final j = jsonDecode(resp.body) as Map<String, dynamic>;
+      final j = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
       final a = (j['address'] as Map<String, dynamic>?) ?? const {};
       final city =
           (a['city'] ??

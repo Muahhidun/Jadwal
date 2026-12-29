@@ -2,12 +2,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart' show Geolocator;
 
 import '../data/app_state.dart';
 import '../data/navigation_guide.dart';
 import '../notifications/notifications.dart';
 import '../prayer/schedule_service.dart';
 import '../services/alarm_service.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import 'kahf_reader.dart';
 import 'contextual_hint.dart';
@@ -191,6 +193,7 @@ class RemindersScreen extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.only(top: 8, bottom: 30),
           children: [
+            const _NotificationAccess(),
             DauamSection(
               label: kz ? 'НАМАЗ УАҚЫТТАРЫ' : 'ВРЕМЕНА МОЛИТВ',
               children: [
@@ -286,6 +289,79 @@ class RemindersScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Без системного разрешения напоминания выглядели включёнными, но не
+/// приходили. Строка видна, только пока уведомления запрещены.
+class _NotificationAccess extends StatefulWidget {
+  const _NotificationAccess();
+
+  @override
+  State<_NotificationAccess> createState() => _NotificationAccessState();
+}
+
+class _NotificationAccessState extends State<_NotificationAccess>
+    with WidgetsBindingObserver {
+  bool _blocked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final allowed = await gNotifier?.isAllowed();
+    if (mounted) setState(() => _blocked = allowed == false);
+  }
+
+  Future<void> _enable() async {
+    final asked = Stopwatch()..start();
+    final granted = await gNotifier?.requestPermission() ?? false;
+    if (!mounted) return;
+    if (granted) {
+      setState(() => _blocked = false);
+      syncNotifications(AppScope.of(context), ScheduleScope.of(context));
+      return;
+    }
+    if (asked.elapsedMilliseconds < 700) {
+      // Система ответила сразу, без окна: запрет уже выбран раньше, и снять
+      // его можно только в настройках телефона. После возврата строка
+      // перепроверит разрешение сама.
+      await Geolocator.openAppSettings();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_blocked) return const SizedBox.shrink();
+    final kz = AppScope.of(context).lang == 'kz';
+    return DauamSection(
+      children: [
+        DauamSettingsRow(
+          key: const ValueKey('notifications-blocked'),
+          icon: CupertinoIcons.bell_slash,
+          title: kz ? 'Хабарландырулар өшірулі' : 'Уведомления выключены',
+          subtitle: kz
+              ? 'Еске салулар келмейді. Қосу үшін басыңыз.'
+              : 'Напоминания не придут. Нажмите, чтобы включить.',
+          onTap: _enable,
+        ),
+      ],
     );
   }
 }
@@ -642,7 +718,7 @@ class _ReminderGuideScreenState extends State<ReminderGuideScreen> {
         onPageChanged: (value) => setState(() => _page = value),
         itemBuilder: (context, index) {
           final page = pages[index];
-          return Padding(
+          return FillOrScroll(
             padding: const EdgeInsets.fromLTRB(30, 12, 30, 18),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,

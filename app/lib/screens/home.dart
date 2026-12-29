@@ -987,7 +987,11 @@ class _RollingTimerText extends StatelessWidget {
                       },
                       child: Center(
                         key: ValueKey('$i:${value[i]}'),
-                        child: Text(value[i], style: style),
+                        child: Text(
+                          value[i],
+                          style: style,
+                          textScaler: TextScaler.noScaling,
+                        ),
                       ),
                     ),
                   ),
@@ -1416,7 +1420,10 @@ class _HomeLayer extends StatelessWidget {
                           color: fg.faint,
                         ),
                         const SizedBox(width: 3),
-                        Text('Кибла ↑', style: style),
+                        Text(
+                          app.lang == 'kz' ? 'Құбыла ↑' : 'Кибла ↑',
+                          style: style,
+                        ),
                       ],
                     ),
                   ),
@@ -3189,6 +3196,7 @@ class _Notebook extends StatelessWidget {
   final double assemble;
 
   static const _weekdays = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+  static const _weekdaysKz = ['дс', 'сс', 'ср', 'бс', 'жм', 'сб', 'жс'];
 
   @override
   Widget build(BuildContext context) {
@@ -3251,7 +3259,10 @@ class _Notebook extends StatelessWidget {
           children: [
             Row(
               children: [
-                for (final w in _weekdays)
+                for (final w
+                    in AppScope.of(context).lang == 'kz'
+                        ? _weekdaysKz
+                        : _weekdays)
                   Expanded(
                     child: Center(
                       child: Text(

@@ -19,6 +19,9 @@ class ScheduleService extends ChangeNotifier {
 
   final _years = <String, Map<String, List<int>>>{};
   final _loads = <String, Future<void>>{};
+
+  /// Неудачные загрузки: сколько раз подряд и когда экрану можно повторить.
+  final _failures = <String, (int, DateTime)>{};
   String source = '';
   int _revision = 0;
 
@@ -38,7 +41,12 @@ class ScheduleService extends ChangeNotifier {
   /// астрономический расчёт, чтобы UI не ждал сеть; после ответа ДУМК уточнится.
   DayTimes? timesFor(City city, DateTime date) {
     final ck = cityKey(city);
-    _ensure(city, date.year);
+    // Главный экран перестраивается каждую секунду. Без паузы телефон без
+    // сети (или при сбое ДУМК) слал бы новый запрос на каждый кадр таймера.
+    final failure = _failures[_prefsKey(ck, date.year)];
+    if (failure == null || !DateTime.now().isBefore(failure.$2)) {
+      _ensure(city, date.year);
+    }
     final y = _years[_prefsKey(ck, date.year)];
     if (y == null) return calculateDayTimes(city, date);
     final t = y[_dateKey(date)];
@@ -49,7 +57,8 @@ class ScheduleService extends ChangeNotifier {
     );
   }
 
-  /// Принудительно загрузить данные для города на указанный год.
+  /// Загрузить данные для города на указанный год без ожидания паузы после
+  /// неудачи: вызывается при возврате в приложение и смене города.
   Future<void> ensureLoaded(City city, int year) => _ensure(city, year);
 
   Future<void> _ensure(City city, int year) {
@@ -87,15 +96,25 @@ class ScheduleService extends ChangeNotifier {
       await _prefs.setString(_prefsKey(ck, year), encoded);
       _apply(ck, year, encoded, local ? 'Aladhan' : 'ДУМК');
     } catch (_) {
+      final key = _prefsKey(ck, year);
+      final count = (_failures[key]?.$1 ?? 0) + 1;
+      _failures[key] = (count, DateTime.now().add(retryDelay(count)));
       source = 'астрономический расчёт';
     }
   }
+
+  /// 5 с → 15 с → 45 с → … → не чаще раза в 5 минут.
+  @visibleForTesting
+  static Duration retryDelay(int failures) => Duration(
+    seconds: failures >= 5 ? 300 : const [5, 15, 45, 135][failures - 1],
+  );
 
   void _apply(String ck, int year, String encoded, String src) {
     final raw = jsonDecode(encoded) as Map<String, dynamic>;
     _years[_prefsKey(ck, year)] = raw.map(
       (k, v) => MapEntry(k, (v as List).cast<int>()),
     );
+    _failures.remove(_prefsKey(ck, year));
     source = src;
     _revision++;
     notifyListeners();

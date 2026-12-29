@@ -7,6 +7,8 @@ import 'package:jadwal/main.dart';
 import 'package:jadwal/notifications/notifications.dart';
 import 'package:jadwal/prayer/city.dart';
 import 'package:jadwal/prayer/schedule_service.dart';
+import 'package:jadwal/screens/reminders.dart';
+import 'package:jadwal/screens/home.dart';
 
 class _RefreshableSchedule extends ScheduleService {
   _RefreshableSchedule(super.prefs, DateTime Function() clock)
@@ -35,6 +37,14 @@ class _RefreshableSchedule extends ScheduleService {
 class _RecordingNotifications extends NotificationService {
   _RecordingNotifications(super.schedule);
   final calls = <({City city, Set<String> done, String sound})>[];
+
+  bool allowed = true;
+
+  @override
+  Future<bool?> isAllowed() async => allowed;
+
+  @override
+  Future<bool> requestPermission() async => allowed = true;
 
   @override
   Future<void> reschedule({
@@ -154,4 +164,22 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('запрещённые уведомления видны и включаются из напоминаний', (
+    tester,
+  ) async {
+    final state = await start(tester, DateTime.now);
+    state.app.remindersGuideSeen = true;
+    state.notifications.allowed = false;
+    RemindersScreen.open(tester.element(find.byType(HomeScreen)));
+    await _tick(tester);
+    final row = find.byKey(const ValueKey('notifications-blocked'));
+    expect(row, findsOneWidget);
+    final before = state.notifications.calls.length;
+    await tester.tap(row);
+    await _tick(tester);
+    expect(row, findsNothing);
+    expect(state.notifications.calls.length, greaterThan(before));
+    await tester.pumpWidget(const SizedBox());
+  });
 }

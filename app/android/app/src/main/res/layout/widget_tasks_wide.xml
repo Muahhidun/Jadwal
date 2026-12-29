@@ -21,7 +21,7 @@
             android:fontFamily="sans-serif-medium"
             android:text="Дела сегодня"
             android:textColor="#F7F4EE"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
 
         <TextView
             android:id="@+id/widget_tasks_progress_text"
@@ -30,7 +30,7 @@
             android:fontFamily="sans-serif-medium"
             android:text="2 / 4"
             android:textColor="#D69A54"
-            android:textSize="14sp" />
+            android:textSize="14dp" />
     </LinearLayout>
 
     <ProgressBar

@@ -83,7 +83,7 @@ class _CityPickerState extends State<CityPicker> with WidgetsBindingObserver {
       _error = null;
     });
     try {
-      final city = await Geo.detectCity();
+      final city = await Geo.detectCity(lang: app.lang);
       if (!mounted) return;
       if (city == null) {
         setState(() {

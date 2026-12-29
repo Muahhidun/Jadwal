@@ -517,6 +517,24 @@ class NotificationService {
     }
   }
 
+  /// Покажет ли система наши уведомления; null — узнать не удалось.
+  Future<bool?> isAllowed() async {
+    try {
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      if (ios != null) return (await ios.checkPermissions())?.isEnabled;
+      return await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.areNotificationsEnabled();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Запросить разрешение на уведомления (iOS/Android 13+).
   Future<bool> requestPermission() async {
     final ios = _plugin

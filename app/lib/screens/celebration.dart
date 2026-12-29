@@ -2,14 +2,20 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../data/app_state.dart';
 import '../i18n/strings.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import '../theme/system_bars.dart';
 
 /// Празднование (README §5): сдержанное — галочка, лёгкий салют,
 /// случайный хадис с источником. Без очков и конфетти-вечеринки.
 class CelebrationScreen extends StatefulWidget {
-  const CelebrationScreen({super.key, required this.collectionId});
+  const CelebrationScreen({
+    super.key,
+    required this.collectionId,
+    @visibleForTesting this.quoteIndex,
+  });
   final String collectionId;
+  final int? quoteIndex;
 
   @override
   State<CelebrationScreen> createState() => _CelebrationScreenState();
@@ -21,7 +27,7 @@ class _CelebrationScreenState extends State<CelebrationScreen>
     vsync: this,
     duration: const Duration(milliseconds: 2200),
   )..forward();
-  final int quoteIdx = Random().nextInt(3);
+  late final int quoteIdx = widget.quoteIndex ?? Random().nextInt(3);
 
   @override
   void dispose() {
@@ -62,7 +68,7 @@ class _CelebrationScreenState extends State<CelebrationScreen>
       child: Scaffold(
         backgroundColor: JPaper.bg,
         body: SafeArea(
-          child: Padding(
+          child: FillOrScroll(
             padding: const EdgeInsets.all(32),
             child: Column(
               children: [
@@ -132,6 +138,7 @@ class _CelebrationScreenState extends State<CelebrationScreen>
                   ),
                 ),
                 const Spacer(flex: 3),
+                const SizedBox(height: 12),
                 GestureDetector(
                   onTap: () => Navigator.of(context).pop(),
                   child: Container(

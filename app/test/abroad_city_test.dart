@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:jadwal/data/app_state.dart';
 import 'package:jadwal/prayer/city.dart';
+import 'package:jadwal/prayer/geo.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,5 +49,29 @@ void main() {
     );
     expect(near, lessThan(5));
     expect(almaty.isLocalCalc, isFalse);
+  });
+
+  test('первый запуск за границей не подставляет город Казахстана', () async {
+    final requests = <Uri>[];
+    await http.runWithClient(
+      () async {
+        final istanbul = await Geo.cityAt(41.01234, 28.97654, lang: 'ru');
+        expect(istanbul.isLocalCalc, isTrue);
+        expect(istanbul.displayName('ru'), 'Стамбул');
+        expect((istanbul.latStr, istanbul.lngStr), ('41.01', '28.98'));
+        final almaty = await Geo.cityAt(43.2383, 76.9455, lang: 'ru');
+        expect(almaty.isLocalCalc, isFalse);
+        expect(almaty.latStr.length, greaterThan(5));
+      },
+      () => MockClient((request) async {
+        requests.add(request.url);
+        return http.Response.bytes(
+          utf8.encode('{"address":{"city":"Стамбул","country":"Турция"}}'),
+          200,
+        );
+      }),
+    );
+    expect(requests, hasLength(1)); // в Казахстане имя места не запрашивается
+    expect(requests.single.query, isNot(contains('41.012')));
   });
 }

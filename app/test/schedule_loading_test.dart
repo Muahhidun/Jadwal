@@ -175,4 +175,35 @@ void main() {
       );
     },
   );
+
+  test(
+    'экран без сети не шлёт новый запрос на каждую секунду таймера',
+    () async {
+      var requests = 0;
+      await http.runWithClient(
+        () async {
+          final service = ScheduleService(
+            await SharedPreferences.getInstance(),
+          );
+          for (var second = 0; second < 30; second++) {
+            expect(
+              service.timesFor(kDefaultCity, DateTime(2026, 10, 21)),
+              isNotNull,
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+          }
+          expect(requests, 1);
+          // Возврат в приложение и смена города паузу не ждут.
+          await service.ensureLoaded(kDefaultCity, 2026);
+          expect(requests, 2);
+        },
+        () => MockClient((_) async {
+          requests++;
+          throw http.ClientException('нет сети');
+        }),
+      );
+      expect(ScheduleService.retryDelay(1).inSeconds, 5);
+      expect(ScheduleService.retryDelay(50).inMinutes, 5);
+    },
+  );
 }

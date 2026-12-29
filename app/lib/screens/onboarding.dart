@@ -5,6 +5,7 @@ import '../i18n/strings.dart';
 import '../notifications/notifications.dart';
 import '../prayer/city.dart';
 import '../prayer/geo.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import '../theme/system_bars.dart';
 
@@ -47,6 +48,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final s = S.of(app.lang);
+    // На маленьком iPhone клавиатура закрывала результаты поиска города.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     // Для онбординга используем светлую схему в цветах песка/крема из логотипа.
     final c = JColors.light;
     final body = switch (step) {
@@ -60,6 +63,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       1 => _CityStep(
         s: s,
+        compact: typing,
         c: c,
         onPick: (city) {
           if (step != 1 || _citySelected) return;
@@ -132,7 +136,7 @@ class _LangStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return FillOrScroll(
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
@@ -161,8 +165,14 @@ class _LangStep extends StatelessWidget {
 }
 
 class _CityStep extends StatefulWidget {
-  const _CityStep({required this.s, required this.c, required this.onPick});
+  const _CityStep({
+    required this.s,
+    required this.c,
+    required this.onPick,
+    this.compact = false,
+  });
   final S s;
+  final bool compact;
   final JColors c;
   final void Function(City) onPick;
 
@@ -206,7 +216,7 @@ class _CityStepState extends State<_CityStep> {
     });
     final kz = widget.s == S.kz;
     try {
-      final city = await Geo.detectCity();
+      final city = await Geo.detectCity(lang: kz ? 'kz' : 'ru');
       if (!mounted) return;
       if (city == null) {
         setState(() {
@@ -241,25 +251,29 @@ class _CityStepState extends State<_CityStep> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${s.step} 1/2', style: JType.caption(c.gold)),
-          const SizedBox(height: 12),
-          Text(
-            s.cityTitle,
-            style: JType.ui(30, w: FontWeight.w800, color: c.ink),
-          ),
-          const SizedBox(height: 8),
-          Text(s.citySub, style: JType.ui(14, color: c.sub, h: 1.5)),
-          const SizedBox(height: 20),
-          _OutlineButton(
-            label: _detecting ? '…' : s.geo,
-            color: c.gold,
-            onTap: _detect,
-          ),
-          if (_error != null) ...[
+          if (!widget.compact) ...[
+            Text('${s.step} 1/2', style: JType.caption(c.gold)),
+            const SizedBox(height: 12),
+            Text(
+              s.cityTitle,
+              style: JType.ui(30, w: FontWeight.w800, color: c.ink),
+            ),
             const SizedBox(height: 8),
-            Text(_error!, style: JType.ui(12, color: c.red)),
+            Text(s.citySub, style: JType.ui(14, color: c.sub, h: 1.5)),
+            const SizedBox(height: 20),
+            _OutlineButton(
+              label: _detecting
+                  ? (s == S.kz ? 'Анықталуда…' : 'Определяем город…')
+                  : s.geo,
+              color: c.gold,
+              onTap: _detect,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(_error!, style: JType.ui(12, color: c.red)),
+            ],
+            const SizedBox(height: 14),
           ],
-          const SizedBox(height: 14),
           TextField(
             controller: _ctrl,
             onChanged: _search,
@@ -330,7 +344,7 @@ class _NotifStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return FillOrScroll(
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -401,7 +415,7 @@ class _PosterStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return FillOrScroll(
       padding: const EdgeInsets.all(32),
       child: Column(
         children: [
@@ -436,6 +450,7 @@ class _PosterStep extends StatelessWidget {
           const SizedBox(height: 8),
           Text(s.posterSrc, style: JType.ui(12, color: c.faint)),
           const Spacer(flex: 3),
+          const SizedBox(height: 20),
           _PillButton(label: s.start, onTap: onStart, colors: c),
           const SizedBox(height: 16),
         ],

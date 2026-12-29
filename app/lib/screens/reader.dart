@@ -6,6 +6,7 @@ import '../data/app_state.dart';
 import '../i18n/strings.dart';
 import '../prayer/schedule.dart';
 import '../prayer/schedule_service.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import '../theme/adaptive_layout.dart';
 import '../theme/system_bars.dart';
@@ -411,11 +412,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       horizontal: 28,
                       vertical: 20,
                     ),
-                    child: _ZikrBody(
-                      z: z,
-                      s: s,
-                      lang: app.lang,
-                      palette: palette,
+                    child: ReadingTextScale(
+                      child: _ZikrBody(
+                        z: z,
+                        s: s,
+                        lang: app.lang,
+                        palette: palette,
+                      ),
                     ),
                   ),
                 ),

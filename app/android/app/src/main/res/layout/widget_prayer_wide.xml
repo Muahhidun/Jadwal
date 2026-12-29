@@ -23,7 +23,7 @@
             android:maxLines="1"
             android:text="Экибастуз"
             android:textColor="#F7F4EE"
-            android:textSize="14sp" />
+            android:textSize="14dp" />
 
         <TextView
             android:id="@+id/widget_exact_time"
@@ -32,7 +32,7 @@
             android:fontFamily="sans-serif-medium"
             android:text="16:24"
             android:textColor="#D69A54"
-            android:textSize="15sp" />
+            android:textSize="15dp" />
     </LinearLayout>
 
     <LinearLayout
@@ -59,7 +59,7 @@
                 android:text="До Асра"
                 android:textAllCaps="true"
                 android:textColor="#D69A54"
-                android:textSize="12sp" />
+                android:textSize="12dp" />
 
             <Chronometer
                 android:id="@+id/widget_countdown"
@@ -70,7 +70,7 @@
                 android:maxLines="1"
                 android:text="02:54:49"
                 android:textColor="#FFFFFF"
-                android:textSize="28sp" />
+                android:textSize="28dp" />
         </LinearLayout>
 
         <View
