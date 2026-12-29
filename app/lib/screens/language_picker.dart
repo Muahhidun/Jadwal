@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../data/app_state.dart';
 import '../theme/home_scene.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import 'contextual_hint.dart';
 import 'settings_shell.dart';
@@ -57,6 +58,45 @@ class LanguagePicker extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Размер текста Дауам. Экран меняется сразу — это и есть предпросмотр.
+class TextSizeScreen extends StatelessWidget {
+  const TextSizeScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final kz = app.lang == 'kz';
+    final accent = dauamSettingsAccent(context);
+    return DauamSettingsPage(
+      title: kz ? 'Мәтін өлшемі' : 'Размер текста',
+      child: ListView(
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
+        children: [
+          DauamSection(
+            footer: kz
+                ? 'Бүкіл қосымшадағы мәтін мен зікірлер үлкейеді. Таймер мен «әл-Кәһф» мұсхафы өзгермейді. Телефон баптауындағы қаріп өлшемі Дауамға әсер етпейді.'
+                : 'Увеличивается текст во всём приложении и зикры. Таймер и мусхаф аль-Кахф не меняются. Размер шрифта в настройках телефона на Дауам не влияет.',
+            children: [
+              for (final scale in kTextScales)
+                DauamSettingsRow(
+                  key: ValueKey('text-scale-$scale'),
+                  title: textScaleTitle(scale, kz),
+                  trailing: app.textScale == scale
+                      ? Icon(CupertinoIcons.check_mark, size: 18, color: accent)
+                      : const SizedBox(width: 18),
+                  onTap: () {
+                    app.textScale = scale;
+                    HapticFeedback.selectionClick();
+                  },
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -45,7 +45,7 @@ class JadwalApp extends StatelessWidget {
             themeMode: state.themeMode,
             theme: _theme(JColors.light, Brightness.light),
             darkTheme: _theme(JColors.dark, Brightness.dark),
-            builder: (context, child) => FixedTextScale(
+            builder: (context, child) => AppTextScale(
               child: JSystemBars(
                 darkIcons: Theme.of(context).brightness == Brightness.light,
                 child: child ?? const SizedBox.shrink(),

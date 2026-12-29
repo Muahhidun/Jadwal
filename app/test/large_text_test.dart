@@ -19,6 +19,7 @@ import 'package:jadwal/screens/language_picker.dart';
 import 'package:jadwal/screens/location_change_prompt.dart';
 import 'package:jadwal/screens/onboarding.dart';
 import 'package:jadwal/screens/reader.dart';
+import 'package:jadwal/screens/reader_palette.dart';
 import 'package:jadwal/screens/reminders.dart';
 import 'package:jadwal/screens/settings_shell.dart';
 import 'package:jadwal/screens/sounds_screen.dart';
@@ -32,12 +33,14 @@ final shots = Platform.environment['SHOTS'] == '1';
 
 const phones = {
   'se': Size(320, 568),
+  'se3': Size(375, 667),
   'mini': Size(375, 812),
   'max': Size(430, 932),
 };
 
-// 1.35 — верх обычного ползунка iPhone, 3.1 — максимум «Универсального доступа».
-const scales = [1.0, 1.35, 3.1];
+// Размер текста в самом Дауам. Шрифт телефона при этом всегда максимальный
+// (310%, «Универсальный доступ») — на интерфейс он влиять не должен.
+const scales = kTextScales;
 
 final screens = <String, Widget Function(String lang)>{
   'about': (_) => const AboutScreen(),
@@ -56,12 +59,27 @@ final screens = <String, Widget Function(String lang)>{
   'features': (_) => const FeaturesGuideScreen(),
   'tour': (_) => const FeatureTourScreen(),
   'city': (_) => const CityPicker(),
+  'text-size': (_) => const TextSizeScreen(),
   'language': (_) => const LanguagePicker(),
   'appearance': (_) => const AppearancePicker(),
   'reader': (_) => const ReaderScreen(collectionId: 'morning'),
   for (var i = 0; i < 3; i++)
     'celebration$i': (_) =>
         CelebrationScreen(collectionId: 'morning', quoteIndex: i),
+  'reader-look': (lang) => Builder(
+    builder: (context) => Align(
+      alignment: Alignment.bottomCenter,
+      child: Material(
+        color: ReaderPalette.options.first.bg,
+        child: ReaderPalettePicker(
+          current: ReaderPalette.options.first,
+          selectedId: ReaderPalette.options.first.id,
+          lang: lang,
+          onSelected: (_) {},
+        ),
+      ),
+    ),
+  ),
   'location': (lang) => Builder(
     builder: (context) => Align(
       alignment: Alignment.bottomCenter,
@@ -101,7 +119,7 @@ Future<AppState> start(
   t.view.padding = size.height > 600
       ? const FakeViewPadding(top: 118, bottom: 68)
       : const FakeViewPadding(top: 40);
-  t.platformDispatcher.textScaleFactorTestValue = scale;
+  t.platformDispatcher.textScaleFactorTestValue = 3.1;
   t.platformDispatcher.accessibilityFeaturesTestValue =
       FakeAccessibilityFeatures(boldText: bold);
   addTearDown(t.view.reset);
@@ -113,6 +131,7 @@ Future<AppState> start(
     'contextHint:v1:reader-palette': true,
     'contextHint:v1:appearance': true,
     'lang': lang,
+    'textScale': scale,
     'homeScene': 'medina',
     if (onboarded) done: ['morning', 'kahf'],
   });
@@ -199,7 +218,7 @@ void main() {
   });
 
   testWidgets('цифры таймера помещаются в свои ячейки при 310%', (t) async {
-    await start(t, phones['max']!, 3.1, bold: true);
+    await start(t, phones['max']!, 1.5, bold: true);
     final digit = find.text('8').hitTestable().evaluate().isNotEmpty
         ? find.text('8')
         : find.text('3');
@@ -215,10 +234,25 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('текст зикра слушается системного размера, кнопки — нет', (
-    t,
-  ) async {
-    await start(t, phones['max']!, 3.1);
+  testWidgets('крупный заголовок не ложится на подпись таймера', (t) async {
+    for (final phone in phones.values) {
+      for (final (lang, sub, caption) in [
+        ('ru', 'после Асра · до захода солнца', 'ДО МАГРИБА'),
+        ('kz', 'Екінтіден кейін · күн батқанға дейін', 'АҚШАМҒА ДЕЙІН'),
+      ]) {
+        await start(t, phone, 1.5, lang: lang);
+        expect(
+          t.getRect(find.text(sub)).bottom,
+          lessThanOrEqualTo(t.getRect(find.text(caption)).top),
+          reason: '$phone $lang',
+        );
+        await t.pumpWidget(const SizedBox());
+      }
+    }
+  });
+
+  testWidgets('текст зикра растёт до 150%, интерфейс — до 130%', (t) async {
+    await start(t, phones['max']!, 1.5);
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);
     nav.push(
       MaterialPageRoute<void>(
@@ -228,7 +262,7 @@ void main() {
     await settle(t);
     double scaleOf(Finder f) =>
         MediaQuery.textScalerOf(t.element(f)).scale(10) / 10;
-    expect(scaleOf(find.byKey(const ValueKey('reader-next-action'))), 1);
+    expect(scaleOf(find.byKey(const ValueKey('reader-next-action'))), 1.3);
     expect(
       scaleOf(
         find
@@ -238,7 +272,7 @@ void main() {
             )
             .first,
       ),
-      ReadingTextScale.maxScale,
+      1.5,
     );
     await t.pumpWidget(const SizedBox());
   });

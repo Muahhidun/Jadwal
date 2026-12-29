@@ -13,6 +13,7 @@ import '../prayer/city.dart';
 import '../prayer/schedule.dart';
 import '../prayer/schedule_service.dart';
 import '../prayer/windows.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import '../theme/adaptive_layout.dart';
 import '../theme/system_bars.dart';
@@ -1210,32 +1211,40 @@ class _HomeLayer extends StatelessWidget {
         if (app.isDone('dua')) 'dua',
       ].length;
       final timerSeconds = heroTimer(s, t, nowSec, nowMin, schedule, app).$2;
+      // Таймер не увеличивается, подписи вокруг него — вместе с текстом.
+      final k = MediaQuery.textScalerOf(context).scale(1);
       final timerHeight = (timerSeconds >= 3600 ? 76.0 : 84.0) * 1.12;
       final doneChipsHeight = doneChipCount == 0
           ? 22.0
           : 14.0 +
                 20.0 +
-                doneChipCount * 16.0 +
+                doneChipCount * 16.0 * k +
                 math.max(0, doneChipCount - 1) * 8.0;
       // Таймер и выполненные дела находятся в соседнем слое. Вычисляем
       // нижнюю границу этого блока, чтобы действие окна всегда шло после
       // него и не перекрывало вторую или третью выполненную задачу.
       final actionTop = math.max(
         h * 0.49,
-        h * 0.35 + 18 + 6 + timerHeight + doneChipsHeight + 28,
+        h * 0.35 + 18 * k + 6 + timerHeight + doneChipsHeight + 28,
       );
       topBlock = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: JType.ui(
-              34,
-              w: FontWeight.w800,
-              color: fg.text,
-              h: 1.1,
-            ).copyWith(shadows: fg.shadows),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: JType.ui(
+                  34,
+                  w: FontWeight.w800,
+                  color: fg.text,
+                  h: 1.1,
+                ).copyWith(shadows: fg.shadows),
+              ),
+            ),
           ),
           const SizedBox(height: 8),
           Padding(
@@ -1265,7 +1274,12 @@ class _HomeLayer extends StatelessWidget {
                 Positioned(
                   left: 0,
                   right: 0,
-                  top: h * 0.16,
+                  // Увеличенный заголовок поднимается, а не ложится на
+                  // подпись таймера, которая стоит на 35% высоты.
+                  top: math.min(
+                    h * 0.16,
+                    h * 0.35 - MediaQuery.paddingOf(context).top - 57 * k - 18,
+                  ),
                   child: _Leave(
                     p: _pl(context),
                     start: 0.02,

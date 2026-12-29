@@ -170,6 +170,11 @@ class AppState extends ChangeNotifier {
   /// Цветовая палитра читалки зикров. Не влияет на тему остальных экранов.
   String get readerPalette => _prefs.getString('readerPalette') ?? 'paper';
 
+  /// Размер текста внутри Дауам: один из kTextScales, не зависит от телефона.
+  double get textScale =>
+      (_prefs.getDouble('textScale') ?? 1.0).clamp(1.0, 1.5);
+  set textScale(double v) => _set(() => _prefs.setDouble('textScale', v));
+
   /// Цветные правила таджвида в читалке аль-Кахф.
   bool get kahfTajweed => _prefs.getBool('kahfTajweed') ?? true;
 

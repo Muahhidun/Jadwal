@@ -33,13 +33,15 @@ ReminderConfig _personal(
   scheduleDay: date?.day ?? 1,
 );
 
+bool _isOpenApp(Map<String, dynamic> event) => (event['id'] as int) >= 990000;
+
 Future<ScheduleService> _schedule(DateTime now) async {
   final service = ScheduleService(
     await SharedPreferences.getInstance(),
     now: () => now,
   );
   final dates = [
-    for (var d = 0; d < 14; d++) DateTime(now.year, now.month, now.day + d),
+    for (var d = 0; d < 31; d++) DateTime(now.year, now.month, now.day + d),
   ];
   for (final year in dates.map((date) => date.year).toSet()) {
     service.preload(kDefaultCity, year, {
@@ -111,7 +113,13 @@ void main() {
       gNotifier = NotificationService(schedule);
       await syncNotifications(app, schedule);
 
-      expect(events, hasLength(58));
+      // Android: полные 15 дней и пять приглашений открыть приложение.
+      final days = events
+          .map((e) => NotificationPayload.parse(e['payload'] as String).date)
+          .where((date) => date.isNotEmpty)
+          .toSet();
+      expect(days, hasLength(15));
+      expect(events.where(_isOpenApp), hasLength(5));
       expect(
         events.map((event) => event['id']).toSet(),
         hasLength(events.length),
@@ -225,11 +233,13 @@ void main() {
     );
     expect(pending, isNotEmpty);
     expect(
-      pending.values.every(
-        (event) =>
-            NotificationPayload.parse(event['payload'] as String).task ==
-            'custom:recovered',
-      ),
+      pending.values
+          .where((event) => !_isOpenApp(event))
+          .every(
+            (event) =>
+                NotificationPayload.parse(event['payload'] as String).task ==
+                'custom:recovered',
+          ),
       isTrue,
     );
   });
@@ -316,12 +326,64 @@ void main() {
 
     expect(pending, isNotEmpty);
     expect(
-      pending.values.every(
-        (event) =>
-            NotificationPayload.parse(event['payload'] as String).task ==
-            'custom:new',
-      ),
+      pending.values
+          .where((event) => !_isOpenApp(event))
+          .every(
+            (event) =>
+                NotificationPayload.parse(event['payload'] as String).task ==
+                'custom:new',
+          ),
       isTrue,
     );
+  });
+
+  test('iPhone: очередь в пределах 64 и зовёт открыть Дауам', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    IOSFlutterLocalNotificationsPlugin.registerWith();
+    final app = await AppState.load();
+    final schedule = await _schedule(now);
+    gNotifier = NotificationService(schedule);
+    await syncNotifications(app, schedule);
+
+    expect(events.length, lessThanOrEqualTo(63));
+    DateTime at(Map<String, dynamic> e) =>
+        DateTime.parse(e['scheduledDateTime'] as String);
+    final openApp = events.where(_isOpenApp).map(at).toList();
+    final reminders = events.where((e) => !_isOpenApp(e)).map(at).toList()
+      ..sort();
+    expect(reminders, hasLength(58));
+    expect(openApp, hasLength(5));
+    final covered = reminders.last.difference(now).inDays;
+    expect(covered, greaterThanOrEqualTo(6));
+    // Первое приглашение — до конца очереди, остальные четыре — после.
+    expect(openApp.first.isBefore(reminders.last), isTrue);
+    expect(openApp.last.difference(reminders.last).inDays, greaterThan(10));
+    final evening = DateTime(now.year, now.month, now.day, 20).toUtc().hour;
+    expect(openApp.every((t) => t.hour == evening), isTrue);
+  });
+
+  test('iPhone: при редких напоминаниях очередь тянется на месяц', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    IOSFlutterLocalNotificationsPlugin.registerWith();
+    final service = NotificationService(await _schedule(now));
+    await service.reschedule(
+      lang: 'kz',
+      city: kDefaultCity,
+      configs: [_personal('one')],
+      doneToday: {},
+    );
+    expect(events.where((e) => !_isOpenApp(e)), hasLength(30));
+    expect(events.where(_isOpenApp).first['title'], 'Дауамды ашыңыз');
+  });
+
+  test('все напоминания выключены — открыть приложение не зовём', () async {
+    final service = NotificationService(await _schedule(now));
+    await service.reschedule(
+      lang: 'ru',
+      city: kDefaultCity,
+      configs: const [],
+      doneToday: {},
+    );
+    expect(events, isEmpty);
   });
 }

@@ -217,6 +217,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void _showPalettePicker(AppState app, ReaderPalette palette) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: palette.bg,
       barrierColor: Colors.black.withValues(alpha: .45),
       shape: RoundedRectangleBorder(
@@ -339,8 +341,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                                     ? 'Оқуға ыңғайлы көрініс'
                                     : 'Удобный вид для чтения',
                                 message: app.lang == 'kz'
-                                    ? 'Осы батырмадан қағаз, ақ немесе қара фонды таңдаңыз. Транскрипция мен аударманы олардың тақырыптарын басып жасыруға болады.'
-                                    : 'Здесь можно выбрать бумажный, белый или тёмный фон. Транскрипцию и перевод можно свернуть нажатием на их заголовки.',
+                                    ? 'Осы батырмадан фон мен мәтін өлшемін таңдаңыз. Транскрипция мен аударманы олардың тақырыптарын басып жасыруға болады.'
+                                    : 'Здесь можно выбрать фон и размер текста. Транскрипцию и перевод можно свернуть нажатием на их заголовки.',
                                 child: GestureDetector(
                                   key: const ValueKey('reader-palette-button'),
                                   onTap: () => _showPalettePicker(app, palette),
@@ -563,7 +565,7 @@ class ReaderPalettePicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -580,6 +582,8 @@ class ReaderPalettePicker extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+            _ReaderTextSize(current: current, lang: lang),
+            const SizedBox(height: 22),
             Text(
               lang == 'kz' ? 'Оқу түстері' : 'Цвета для чтения',
               textAlign: TextAlign.center,
@@ -662,6 +666,75 @@ class ReaderPalettePicker extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Тот же размер текста, что в настройках: читать мелко неудобно именно здесь.
+class _ReaderTextSize extends StatelessWidget {
+  const _ReaderTextSize({required this.current, required this.lang});
+  final ReaderPalette current;
+  final String lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final kz = lang == 'kz';
+    return Column(
+      children: [
+        Text(
+          kz ? 'Мәтін өлшемі' : 'Размер текста',
+          style: JType.ui(18, w: FontWeight.w700, color: current.ink),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            for (final scale in kTextScales) ...[
+              if (scale != kTextScales.first) const SizedBox(width: 8),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: app.textScale == scale,
+                  label: textScaleTitle(scale, kz),
+                  child: GestureDetector(
+                    key: ValueKey('reader-text-$scale'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      app.textScale = scale;
+                    },
+                    child: Container(
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: current.fazPlate,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: app.textScale == scale
+                              ? current.accent
+                              : current.divider,
+                          width: app.textScale == scale ? 1.5 : 1,
+                        ),
+                      ),
+                      child: ExcludeSemantics(
+                        child: Text(
+                          'А',
+                          textScaler: TextScaler.noScaling,
+                          style: JType.ui(
+                            16 * scale,
+                            w: FontWeight.w700,
+                            color: current.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
     );
   }
 }

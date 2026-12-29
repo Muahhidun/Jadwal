@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -381,7 +382,11 @@ Future<void> syncNotifications(AppState app, ScheduleService schedule) async {
   final now = schedule.now();
   final city = app.city;
   await schedule.ensureLoaded(city, now.year);
-  final lastYear = DateTime(now.year, now.month, now.day + 13).year;
+  final lastYear = DateTime(
+    now.year,
+    now.month,
+    now.day + NotificationService.horizonDays,
+  ).year;
   if (lastYear != now.year) await schedule.ensureLoaded(city, lastYear);
   // Пока шёл запрос, пользователь мог выбрать другой город. Дождёмся уже
   // его данных, прежде чем ставить обычные уведомления и будильники.
@@ -440,9 +445,25 @@ class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void> _rescheduleTail = Future<void>.value();
 
-  /// Запас под лимит iOS в 64.
-  static const _cap = 58;
-  static const _daysAhead = 14;
+  /// iOS хранит не больше 64 будущих уведомлений приложения — это предел
+  /// системы: 58 напоминаний, [_openAppDays] и место под одно отложенное.
+  /// У Android такого предела нет (до 500 на приложение), хватает на 15 дней.
+  static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+  static int get _cap => _isAndroid ? 200 : 58;
+  static int get _daysAhead => _isAndroid ? 15 : horizonDays;
+
+  /// Дальше не планируем и при редких напоминаниях.
+  static const horizonDays = 30;
+
+  /// Когда звать открыть Дауам, считая от первого дня без полной очереди:
+  /// накануне, в этот день и ещё трижды — одно легко пропустить.
+  static const _openAppDays = [-1, 0, 2, 6, 13];
+  static const _openAppHour = 20;
+  static const _openAppFirstId = 990000;
+
+  /// С этого дня на iPhone не дублируем зикры вторым напоминанием «осталось
+  /// 30 минут»: место в очереди нужнее самим намазам следующих дней.
+  static const _repeatDaysIos = 3;
   static const _reminderBeforeEndMin = 30;
 
   /// Куда вести по тапу на уведомление зикров (id сборника) — читает main.
@@ -690,6 +711,12 @@ class NotificationService {
       }
     }
 
+    // Первый день, на который напоминаний не хватило.
+    var firstMissing = _daysAhead;
+    void full(int day) {
+      if (day < firstMissing) firstMissing = day;
+    }
+
     for (var d = 0; d < _daysAhead && count < _cap; d++) {
       final date = DateTime(now.year, now.month, now.day + d);
       final t = _schedule.timesFor(city, date);
@@ -713,6 +740,7 @@ class NotificationService {
         final rcDetails = task.isEmpty ? details : taskDetails;
 
         // Первичное напоминание (в момент наступления события)
+        if (scheduledTime.isAfter(now) && count >= _cap) full(d);
         if (scheduledTime.isAfter(now) && count < _cap) {
           final txt = _getNotificationText(lang, rc);
           await _schedule0(
@@ -726,7 +754,9 @@ class NotificationService {
         }
 
         // Дополнительное напоминание перед завершением утреннего/вечернего окна (за 30 минут)
-        if (t != null && (rc.id == 'morning' || rc.id == 'evening')) {
+        if (t != null &&
+            (_isAndroid || d < _repeatDaysIos) &&
+            (rc.id == 'morning' || rc.id == 'evening')) {
           final endPrayer = rc.id == 'morning'
               ? Prayer.sunrise
               : Prayer.maghrib;
@@ -751,7 +781,44 @@ class NotificationService {
           }
         }
       }
+      if (count >= _cap) full(d + 1);
     }
+
+    // Очередь пополняется только при открытии приложения. Чтобы напоминания
+    // не прекратились молча, заранее ставим приглашения открыть Дауам; при
+    // каждом открытии они отодвигаются вместе с очередью.
+    if (count == 0) return;
+    for (final (i, offset) in _openAppDays.indexed) {
+      final at = DateTime(
+        now.year,
+        now.month,
+        now.day + firstMissing + offset,
+        _openAppHour,
+      );
+      if (!at.isAfter(now)) continue;
+      final txt = _openAppText(lang, ended: offset >= 0);
+      await _schedule0(
+        _openAppFirstId + i,
+        at,
+        txt,
+        const NotificationPayload().encode(),
+        details,
+      );
+    }
+  }
+
+  static _NotifText _openAppText(String lang, {required bool ended}) {
+    final kz = lang == 'kz';
+    return _NotifText(
+      kz ? 'Дауамды ашыңыз' : 'Откройте Дауам',
+      ended
+          ? (kz
+                ? 'Еске салулар тоқтап қалды. Жалғасуы үшін қолданбаны ашыңыз.'
+                : 'Напоминания остановились. Откройте приложение, чтобы они продолжились.')
+          : (kz
+                ? 'Еске салулар жалғасуы үшін қолданбаны ашыңыз.'
+                : 'Чтобы напоминания о намазе и зикрах продолжались, откройте приложение.'),
+    );
   }
 
   Iterable<DateTime> _sparseCandidateDates(

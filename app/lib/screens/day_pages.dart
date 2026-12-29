@@ -1431,6 +1431,15 @@ class _PagesSettingsPage extends StatelessWidget {
                       onTap: openAppearance,
                     ),
                     DauamSettingsRow(
+                      key: const ValueKey('settings-text-size'),
+                      icon: CupertinoIcons.textformat_size,
+                      title: kz ? 'Мәтін өлшемі' : 'Размер текста',
+                      value: textScaleTitle(app.textScale, kz),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).push(dauamSettingsRoute(const TextSizeScreen())),
+                    ),
+                    DauamSettingsRow(
                       icon: CupertinoIcons.globe,
                       title: kz ? 'Тіл' : 'Язык',
                       value: kz ? 'Қазақша' : 'Русский',
