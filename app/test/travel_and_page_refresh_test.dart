@@ -172,6 +172,7 @@ void main() {
       expect(find.text('Разрешить в настройках iOS'), findsOneWidget);
       final city = find.text('Астана').last;
       await tester.ensureVisible(city);
+      await tester.pump();
       await tester.tap(city);
       await settleTransition(tester);
       expect(explicitChanges, [true, false]);

@@ -345,10 +345,8 @@ class _PageCaption extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
+      child: FitLine(
         text.toUpperCase(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         style: JType.caption(c.gold, size: 13),
       ),
     );
@@ -819,21 +817,6 @@ class _PrayerRow extends StatelessWidget {
     final color = isNext ? c.gold : (isPast ? c.sub : c.ink);
     final size = 16.0;
     final weight = isNext ? FontWeight.w700 : FontWeight.w500;
-    final remaining = left == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Text(
-              left!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: JType.ui(
-                12,
-                w: FontWeight.w600,
-                color: c.gold.withValues(alpha: 0.9),
-              ),
-            ),
-          );
     return _ScalePressed(
       onTap: onTap,
       child: Container(
@@ -845,19 +828,26 @@ class _PrayerRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: JType.ui(size, w: weight, color: color),
-              ),
+            Text(
+              name,
+              style: JType.ui(size, w: weight, color: color),
             ),
-            if (remaining != null)
-              if (MediaQuery.textScalerOf(context).scale(12) > 16)
-                Flexible(child: remaining)
-              else
-                remaining,
+            Expanded(
+              child: left == null
+                  ? const SizedBox()
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: FitLine(
+                        left!,
+                        alignment: Alignment.centerRight,
+                        style: JType.ui(
+                          12,
+                          w: FontWeight.w600,
+                          color: c.gold.withValues(alpha: 0.9),
+                        ),
+                      ),
+                    ),
+            ),
             Text(
               time,
               style: JType.ui(
@@ -915,6 +905,12 @@ class _HeroDeed extends StatelessWidget {
           ? '${_pagesHhmm(deed.minute)}–${_pagesHhmm(deed.end)}'
           : 'С ${_pagesHhmm(deed.minute)} до ${_pagesHhmm(deed.end)}';
     }
+    // При крупном тексте рядом с кнопкой тесно — подробность идёт под ней.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1;
+    final detailLine = FitLine(
+      detail,
+      style: JType.ui(12.5, color: open ? c.gold : c.sub),
+    );
     final action = deed.readable
         ? (kz ? 'Оқу' : 'Читать')
         : (kz ? 'Белгілеу' : 'Отметить');
@@ -994,19 +990,12 @@ class _HeroDeed extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        FitWords(
                           deed.label,
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: JType.ui(17, w: FontWeight.w700, color: c.ink),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: JType.ui(12.5, color: open ? c.gold : c.sub),
-                        ),
+                        if (!large) ...[const SizedBox(height: 2), detailLine],
                       ],
                     ),
                   ),
@@ -1033,6 +1022,7 @@ class _HeroDeed extends StatelessWidget {
                   ),
                 ],
               ),
+              if (large) ...[const SizedBox(height: 2), detailLine],
             ],
           ),
         ),
@@ -1067,6 +1057,11 @@ class _DeedRow extends StatelessWidget {
         : deed.id == 'dua'
         ? '${_pagesHhmm(deed.minute)}–${_pagesHhmm(deed.end)}'
         : (kz ? '${_pagesHhmm(deed.end)} дейін' : 'до ${_pagesHhmm(deed.end)}');
+    final style = JType.ui(
+      15,
+      w: FontWeight.w600,
+      color: done || passed ? c.sub : c.ink,
+    );
     return Semantics(
       button: true,
       checked: done,
@@ -1105,16 +1100,10 @@ class _DeedRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    deed.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: JType.ui(
-                      15,
-                      w: FontWeight.w600,
-                      color: done || passed ? c.sub : c.ink,
-                    ),
-                  ),
+                  child: deed.isCustom
+                      // Своё название может быть длинным — оно переносится.
+                      ? FitWords(deed.label, maxLines: 2, style: style)
+                      : FitLine(deed.label, style: style),
                 ),
                 const SizedBox(width: 10),
                 Text(hint, style: JType.ui(12.5, color: c.sub)),
@@ -1329,7 +1318,7 @@ class _PagesButton extends StatelessWidget {
         },
         child: Container(
           height: 46,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 0),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 20 : 12),
           decoration: BoxDecoration(
             color: c.ink.withValues(alpha: 0.06),
             borderRadius: BorderRadius.circular(100),
@@ -1342,10 +1331,8 @@ class _PagesButton extends StatelessWidget {
               Icon(icon, size: 16, color: c.ink),
               const SizedBox(width: 7),
               Flexible(
-                child: Text(
+                child: FitLine(
                   label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: JType.ui(13.5, w: FontWeight.w700, color: c.ink),
                 ),
               ),

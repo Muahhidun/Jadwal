@@ -14,8 +14,9 @@ String textScaleTitle(double scale, bool kz) => switch (scale) {
   _ => kz ? 'Қалыпты' : 'Обычный',
 };
 
-/// Общий масштаб интерфейса. Самый крупный шаг добавляет размер только
-/// прокручиваемому тексту зикров: кнопкам и карточкам больше некуда расти.
+/// Общий масштаб интерфейса. Растёт на каждом шаге, но медленнее текста
+/// зикров: кнопкам и карточкам некуда увеличиваться в полтора раза. Раньше
+/// «Крупный» и «Очень крупный» упирались в один предел и выглядели одинаково.
 class AppTextScale extends StatelessWidget {
   const AppTextScale({super.key, required this.child});
   final Widget child;
@@ -26,15 +27,19 @@ class AppTextScale extends StatelessWidget {
   /// рвутся посередине и кнопки налезают друг на друга.
   static const narrowMaxScale = 1.15;
 
+  static double scaleFor(double textScale, double shortestSide) {
+    final top = shortestSide < 360 ? narrowMaxScale : maxScale;
+    final step = ((textScale - 1) / (kTextScales.last - 1)).clamp(0.0, 1.0);
+    return 1 + (top - 1) * step;
+  }
+
   @override
   Widget build(BuildContext context) => MediaQuery(
     data: MediaQuery.of(context).copyWith(
       textScaler: TextScaler.linear(
-        AppScope.of(context).textScale.clamp(
-          1.0,
-          MediaQuery.sizeOf(context).shortestSide < 360
-              ? narrowMaxScale
-              : maxScale,
+        scaleFor(
+          AppScope.of(context).textScale,
+          MediaQuery.sizeOf(context).shortestSide,
         ),
       ),
       boldText: false,
@@ -43,16 +48,75 @@ class AppTextScale extends StatelessWidget {
   );
 }
 
-/// Текст зикров в читалке — выбранный размер без ограничения.
+/// Одна строка, которая при нехватке места становится мельче, а не теряет
+/// конец слова за многоточием.
+class FitLine extends StatelessWidget {
+  const FitLine(
+    this.text, {
+    super.key,
+    required this.style,
+    this.alignment = Alignment.centerLeft,
+  });
+  final String text;
+  final TextStyle style;
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: alignment,
+    child: Text(text, maxLines: 1, style: style),
+  );
+}
+
+/// Текст на несколько строк, который переносится только между словами: если
+/// самое длинное слово не входит в строку, весь текст становится мельче.
+class FitWords extends StatelessWidget {
+  const FitWords(this.text, {super.key, required this.style, this.maxLines});
+  final String text;
+  final TextStyle style;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text.split(RegExp(r'[ \n]+')).join('\n'),
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textScaler: scaler,
+        textDirection: Directionality.of(context),
+      )..layout();
+      final fit = (box.maxWidth - 1) / painter.width;
+      painter.dispose();
+      return Text(
+        text,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+        style: style,
+        textScaler: fit < 1 ? TextScaler.linear(scaler.scale(1) * fit) : scaler,
+      );
+    },
+  );
+}
+
+/// Текст зикров в читалке — выбранный размер; на самых узких экранах не больше
+/// 140%, иначе длинные слова транслитерации рвутся посередине.
 class ReadingTextScale extends StatelessWidget {
   const ReadingTextScale({super.key, required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) => MediaQuery(
-    data: MediaQuery.of(
-      context,
-    ).copyWith(textScaler: TextScaler.linear(AppScope.of(context).textScale)),
+    data: MediaQuery.of(context).copyWith(
+      textScaler: TextScaler.linear(
+        MediaQuery.sizeOf(context).shortestSide < 360
+            ? AppScope.of(context).textScale.clamp(1.0, 1.4)
+            : AppScope.of(context).textScale,
+      ),
+    ),
     child: child,
   );
 }

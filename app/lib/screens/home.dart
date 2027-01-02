@@ -1404,10 +1404,8 @@ class _HomeLayer extends StatelessWidget {
                         Icon(Icons.place_outlined, size: 14, color: fg.faint),
                         const SizedBox(width: 3),
                         Flexible(
-                          child: Text(
+                          child: FitLine(
                             app.city.displayName(app.lang),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: style,
                           ),
                         ),
@@ -1447,11 +1445,9 @@ class _HomeLayer extends StatelessWidget {
                     key: const ValueKey('home-date-toggle'),
                     onTap: onToggleDate,
                     behavior: HitTestBehavior.opaque,
-                    child: Text(
+                    child: FitLine(
                       dateLine(s, schedule.now(), app.dateGregorian),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
+                      alignment: Alignment.centerRight,
                       style: style,
                     ),
                   ),
@@ -1984,10 +1980,8 @@ class _ModernDayLayer extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(
+                            child: FitLine(
                               app.city.displayName(app.lang),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: JType.ui(16, color: c.sub),
                             ),
                           ),
@@ -1995,9 +1989,8 @@ class _ModernDayLayer extends StatelessWidget {
                           GestureDetector(
                             onTap: onToggleDate,
                             behavior: HitTestBehavior.opaque,
-                            child: Text(
+                            child: FitLine(
                               dateLine(s, schedule.now(), app.dateGregorian),
-                              maxLines: 1,
                               style: JType.ui(16, color: c.sub),
                             ),
                           ),
@@ -2071,10 +2064,8 @@ class _ModernDayLayer extends StatelessWidget {
                                     Row(
                                       children: [
                                         Expanded(
-                                          child: Text(
+                                          child: FitLine(
                                             _sentenceCase(s.notebookTitle),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
                                             style: JType.ui(
                                               19,
                                               w: FontWeight.w700,
@@ -2184,10 +2175,8 @@ class _ModernDayLayer extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: FitLine(
                           app.city.displayName(app.lang),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: JType.ui(12.5, color: c.sub),
                         ),
                       ),
@@ -2195,9 +2184,8 @@ class _ModernDayLayer extends StatelessWidget {
                       GestureDetector(
                         onTap: onToggleDate,
                         behavior: HitTestBehavior.opaque,
-                        child: Text(
+                        child: FitLine(
                           dateLine(s, schedule.now(), app.dateGregorian),
-                          maxLines: 1,
                           style: JType.ui(12.5, color: c.sub),
                         ),
                       ),
@@ -2252,10 +2240,8 @@ class _ModernDayLayer extends StatelessWidget {
                           Row(
                             children: [
                               Expanded(
-                                child: Text(
+                                child: FitLine(
                                   _sentenceCase(s.notebookTitle),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: JType.ui(
                                     15,
                                     w: FontWeight.w700,
@@ -2724,10 +2710,9 @@ class _CompactTaskTile extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: FitWords(
                   label,
                   maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: JType.ui(
                     expanded ? 14.5 : 11.5,
                     w: active ? FontWeight.w700 : FontWeight.w600,
@@ -2870,10 +2855,8 @@ class _DockAction extends StatelessWidget {
             Icon(icon, size: expanded ? 22 : 18, color: color),
             SizedBox(width: expanded ? 10 : 8),
             Flexible(
-              child: Text(
+              child: FitLine(
                 label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: JType.ui(
                   expanded ? 15.5 : 12.5,
                   w: FontWeight.w700,
@@ -3045,10 +3028,8 @@ class _DayTimesList extends StatelessWidget {
                     children: [
                       Expanded(
                         flex: 5,
-                        child: Text(
+                        child: FitLine(
                           s.prayers[i],
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: JType.ui(
                             expanded ? 17 : (compact ? 13.5 : 15),
                             w: isCurrent ? FontWeight.w700 : FontWeight.w500,

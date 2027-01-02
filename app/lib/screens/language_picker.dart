@@ -223,12 +223,7 @@ class _SceneChoiceRow extends StatelessWidget {
                         style: JType.ui(15.5, w: FontWeight.w700, color: c.ink),
                       ),
                       const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: JType.ui(12.5, color: c.faint),
-                      ),
+                      Text(subtitle, style: JType.ui(12.5, color: c.faint)),
                     ],
                   ),
                 ),

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../data/app_state.dart';
 import '../prayer/schedule_service.dart';
 import '../theme/ornament.dart';
+import '../theme/text_scale.dart';
 import '../theme/tokens.dart';
 import 'scene_background.dart';
 import 'guided_spotlight.dart';
@@ -242,10 +243,8 @@ class DauamSettingsPage extends StatelessWidget {
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
+                            child: FitLine(
                               title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: JType.ui(
                                 23,
                                 w: FontWeight.w700,
@@ -561,10 +560,8 @@ class DauamSettingsRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
+                      FitWords(
                         title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: JType.ui(
                           15.5,
                           w: FontWeight.w600,
@@ -575,8 +572,6 @@ class DauamSettingsRow extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           subtitle!,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                           style: JType.ui(12.5, color: c.faint, h: 1.25),
                         ),
                       ],
@@ -589,11 +584,9 @@ class DauamSettingsRow extends StatelessWidget {
                   // и значения стоят в одну линию.
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 150),
-                    child: Text(
+                    child: FitLine(
                       value!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
+                      alignment: Alignment.centerRight,
                       style: JType.ui(14, color: c.sub),
                     ),
                   ),

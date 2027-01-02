@@ -33,8 +33,11 @@ final shots = Platform.environment['SHOTS'] == '1';
 
 const phones = {
   'se': Size(320, 568),
+  // Redmi 9A и большинство недорогих Android.
+  'redmi': Size(360, 800),
   'se3': Size(375, 667),
   'mini': Size(375, 812),
+  'pixel': Size(411, 914),
   'max': Size(430, 932),
 };
 
@@ -164,7 +167,8 @@ Future<AppState> start(
   return app;
 }
 
-Future<void> check(WidgetTester t, String name) async {
+Future<void> check(WidgetTester t, String name, [List<String>? cut]) async {
+  cut?.addAll(cutTexts(t).map((e) => '${name.split('-').first}: $e'));
   if (shots) {
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 80)),
@@ -175,6 +179,57 @@ Future<void> check(WidgetTester t, String name) async {
       matchesGoldenFile('../tmp/large_text/$name.png'),
     );
   }
+}
+
+/// Во сколько раз текст ужат рамкой FittedBox.
+double _shrink(RenderParagraph o) {
+  var k = 1.0;
+  RenderObject child = o;
+  for (var p = o.parent; p != null; p = p.parent) {
+    if (p is RenderFittedBox) {
+      final m = Matrix4.identity();
+      p.applyPaintTransform(child as RenderBox, m);
+      k *= m.storage[0];
+    }
+    child = p;
+  }
+  return k;
+}
+
+/// Текст, который человек не прочтёт целиком: обрезан многоточием или слово
+/// разорвано посередине. Свои названия напоминаний обрезать можно.
+Set<String> cutTexts(WidgetTester t) {
+  final found = <String>{};
+  void visit(RenderObject o) {
+    if (o is RenderParagraph && o.hasSize && o.attached) {
+      final text = o.text.toPlainText();
+      final own = text.startsWith('Пятничный намаз в мечети');
+      if (!own && o.didExceedMaxLines) found.add('обрезано «$text»');
+      // Строку можно ужать, но не до нечитаемой.
+      final size = o.text.style?.fontSize;
+      if (size != null && text.trim().length > 1 && !own) {
+        final real = o.textScaler.scale(size) * _shrink(o);
+        if (real < (t.view.physicalSize.height < 1400 ? 7.5 : 9) &&
+            real < size * .8) {
+          found.add('мелко ${real.toStringAsFixed(1)} из $size «$text»');
+        }
+      }
+      for (final m in RegExp(
+        r'[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]{2,}',
+      ).allMatches(text)) {
+        final boxes = o.getBoxesForSelection(
+          TextSelection(baseOffset: m.start, extentOffset: m.end),
+        );
+        if (!own && boxes.length > 1 && boxes.last.top > boxes.first.top + 4) {
+          found.add('разорвано «${m[0]}» в «$text»');
+        }
+      }
+    }
+    o.visitChildrenForSemantics(visit);
+  }
+
+  visit(t.renderObject(find.byType(JadwalApp)));
+  return found;
 }
 
 /// Выполняет [body], собирая ошибки вёрстки вместо падения на первой.
@@ -251,6 +306,39 @@ void main() {
     }
   });
 
+  testWidgets('каждый размер текста крупнее предыдущего', (t) async {
+    for (final phone in phones.entries) {
+      var page = 0.0, settings = 0.0;
+      final seen = <String>[];
+      for (final scale in scales) {
+        await start(t, phone.value, scale);
+        (t.state(find.byType(HomeScreen)) as dynamic).swipeProgress = 1.0;
+        await settle(t);
+        double real(Finder f) {
+          final o = t.renderObject<RenderParagraph>(
+            find.descendant(of: f, matching: find.byType(RichText)).first,
+          );
+          return o.textScaler.scale(o.text.style!.fontSize!) * _shrink(o);
+        }
+
+        final now = real(find.text('Зухр').last);
+        t
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .push(
+              MaterialPageRoute<void>(builder: (_) => const TextSizeScreen()),
+            );
+        await settle(t);
+        final row = real(find.text('Обычный'));
+        seen.add('${now.toStringAsFixed(1)}/${row.toStringAsFixed(1)}');
+        await t.pumpWidget(const SizedBox());
+        expect(row, greaterThan(settings), reason: '${phone.key} $seen');
+        page = now;
+        settings = row;
+      }
+      debugPrint('${phone.key}: $seen $page');
+    }
+  });
+
   testWidgets('текст зикра растёт до 150%, интерфейс — до 130%', (t) async {
     await start(t, phones['max']!, 1.5);
     final nav = t.state<NavigatorState>(find.byType(Navigator).first);
@@ -306,8 +394,20 @@ void main() {
               (t.state(find.byType(HomeScreen)) as dynamic).swipeProgress =
                   page;
               await settle(t);
-              await check(t, 'home${page.toInt()}-$tag');
+              await check(t, 'home${page.toInt()}-$tag', problems);
             }
+            await t.pumpWidget(const SizedBox());
+            // После Иша: «через 11 ч 42 мин» — самая длинная подпись у намаза.
+            await start(
+              t,
+              phone.value,
+              scale,
+              lang: lang,
+              now: DateTime(2026, 11, 13, 18, 48),
+            );
+            (t.state(find.byType(HomeScreen)) as dynamic).swipeProgress = 1.0;
+            await settle(t);
+            await check(t, 'night-$tag', problems);
             await t.pumpWidget(const SizedBox());
           });
           expect(problems.toSet(), isEmpty);
@@ -317,13 +417,13 @@ void main() {
           final problems = <String>[];
           await collect(t, problems, 'onboarding', () async {
             await start(t, phone.value, scale, lang: lang, onboarded: false);
-            await check(t, 'onb0-$tag');
+            await check(t, 'onb0-$tag', problems);
             final state = t.state(find.byType(OnboardingScreen)) as dynamic;
             for (final step in [1, 2, 3]) {
               // ignore: invalid_use_of_protected_member
               state.setState(() => state.step = step);
               await settle(t);
-              await check(t, 'onb$step-$tag');
+              await check(t, 'onb$step-$tag', problems);
             }
             await t.pumpWidget(const SizedBox());
           });
@@ -345,7 +445,7 @@ void main() {
                 ),
               );
               await settle(t);
-              await check(t, '${screen.key}-$tag');
+              await check(t, '${screen.key}-$tag', problems);
               nav.popUntil((r) => r.isFirst);
               await settle(t);
             });

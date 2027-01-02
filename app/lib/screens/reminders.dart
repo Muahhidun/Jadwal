@@ -543,10 +543,8 @@ class _GuideLine extends StatelessWidget {
         Icon(icon, size: 18, color: accent),
         const SizedBox(width: 10),
         Expanded(
-          child: Text(
+          child: FitLine(
             label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: JType.ui(14, w: FontWeight.w600, color: c.ink),
           ),
         ),
@@ -2361,8 +2359,6 @@ class _InlineOffsetStepper extends StatelessWidget {
               Expanded(
                 child: Text(
                   kz ? 'Қашан еске салу' : 'Когда напомнить',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: JType.ui(15, w: FontWeight.w600, color: c.ink),
                 ),
               ),
@@ -2370,12 +2366,10 @@ class _InlineOffsetStepper extends StatelessWidget {
               Flexible(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
-                  child: Text(
+                  child: FitLine(
                     _offsetLabel(kz, offset),
                     key: ValueKey(offset),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
+                    alignment: Alignment.centerRight,
                     style: JType.ui(13, w: FontWeight.w600, color: accent),
                   ),
                 ),
