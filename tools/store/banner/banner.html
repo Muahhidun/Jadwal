@@ -1,0 +1,32 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:Mn;src:url(../../../app/assets/fonts/Manrope.ttf);font-weight:200 800}
+*{margin:0;box-sizing:border-box}body{width:1024px;height:500px;overflow:hidden;font-family:Mn}
+.b{position:absolute;inset:0;overflow:hidden;display:none}
+h1{font-weight:800;letter-spacing:-.045em;line-height:1;color:#FBEFDD}
+p{font-weight:600;color:#FBEFDD}
+.ph{position:absolute;border-radius:34px;border:5px solid #0b0d16;overflow:hidden;box-shadow:0 0 0 1.5px #ffffff38,0 24px 50px #0008}
+.ph img{width:100%;display:block}
+/* A: фирменный цвет и объём иконки */
+#a{background:#C4552D}
+#a .ic{position:absolute;width:560px;right:-28px;top:-32px}
+#a h1{position:absolute;left:70px;top:146px;font-size:150px;text-shadow:-0.8px 1px #8F3418,-1.6px 2px #8F3418,-2.4px 3px #8F3418,-3.2px 4px #8F3418,-4.0px 5px #8F3418,-4.8px 6px #8F3418,-5.6px 7px #8F3418,-6.4px 8px #8F3418,-7.2px 9px #8F3418,-8.0px 10px #8F3418,-8.8px 11px #8F3418,-9.6px 12px #6E260F,-10.4px 13px #6E260F,-11.2px 14px #6E260F,-12.0px 15px #6E260F,-12.8px 16px #6E260F,-13.6px 17px #6E260F,-14.4px 18px #6E260F,-15.2px 19px #6E260F,-16.0px 20px #6E260F,-16.8px 21px #6E260F,-17.6px 22px #6E260F}
+#a p{position:absolute;left:74px;top:336px;font-size:32px}
+/* B: небо заката, сцена целиком — Каабу и башню не обрезать */
+#b{background:linear-gradient(#35477f 0,#6b5c80 32%,#b0765f 64%,#e0935a 92%)}
+#b .m{position:absolute;width:690px;left:350px;top:10px;-webkit-mask:linear-gradient(90deg,#0000 2%,#000 34%)}
+#b .s{position:absolute;inset:0;background:radial-gradient(ellipse 620px 420px at 86% 62%,#ffd29a66,#ffd29a00)}
+#b h1{position:absolute;left:64px;top:150px;font-size:132px}
+#b p{position:absolute;left:69px;top:300px;font-size:30px;line-height:1.3}
+/* C: три времени суток */
+#c{background:linear-gradient(100deg,#171a38 0,#231f45 38%,#6d4763 62%,#c47a58 82%,#e0a06c 100%)}
+#c h1{position:absolute;left:58px;top:160px;font-size:120px}
+#c p{position:absolute;left:63px;top:296px;font-size:27px;line-height:1.32}
+#c .ph{width:216px}#c .sm{width:182px;border-radius:29px}
+</style>
+<div class=b id=a><img class=ic src=../../../design_handoff_jadwal/dauam_icon_1024.png><h1>Dauam</h1><p>Намаз и зикры</p></div>
+<div class=b id=b><div class=s></div><img class=m src=../../../app/assets/images/themes/mecca_sunset.webp><h1>Dauam</h1><p>Небо меняется<br>вместе с намазом</p></div>
+<div class=b id=c><h1>Dauam</h1><p>Небо меняется<br>вместе с намазом</p>
+<div class="ph sm" style="left:486px;top:66px"><img src=../../../app/tmp/store/raw2/home-mecca-night.png></div>
+<div class="ph sm" style="left:818px;top:66px"><img src=../../../app/tmp/store/raw2/home-mecca-day.png></div>
+<div class=ph style="left:635px;top:24px"><img src=../../../app/tmp/store/raw2/home-mecca-sunset.png></div></div>
+<script>document.getElementById(location.hash.slice(1)||'a').style.display='block'</script>
