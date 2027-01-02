@@ -74,8 +74,8 @@ class AboutScreen extends StatelessWidget {
               _SourceRow(
                 title: kz ? '«әл-Кәһф» сүресі' : 'Сура аль-Кахф',
                 text: kz
-                    ? 'Мәтін мен қаріп: Quran.com / Quran Foundation, хафс мусхафы.'
-                    : 'Текст и шрифт: Quran.com / Quran Foundation, мусхаф хафс.',
+                    ? 'Мәтін мен қаріп: Quran.com / Quran Foundation, хафс мусхафы. Мағыналар аудармасы: Халифа Алтай, 1.0.0 нұсқасы, QuranEnc.com.'
+                    : 'Текст и шрифт: Quran.com / Quran Foundation, мусхаф хафс. Перевод смыслов: Центр переводов «Рувад», версия 1.0.1, QuranEnc.com.',
               ),
               _SourceRow(
                 title: kz ? 'Тұрақтылық туралы хадис' : 'Хадис о постоянстве',

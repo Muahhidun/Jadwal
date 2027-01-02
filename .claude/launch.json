@@ -4,8 +4,25 @@
     {
       "name": "jadwal-web",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "cd app && flutter run -d web-server --web-port 8735"],
+      "runtimeArgs": [
+        "-c",
+        "cd app && flutter run -d web-server --web-port 8735"
+      ],
       "port": 8735
+    },
+    {
+      "name": "kahf-reader",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8741",
+        "--bind",
+        "127.0.0.1",
+        "-d",
+        "app/assets/quran"
+      ],
+      "port": 8741
     }
   ]
 }

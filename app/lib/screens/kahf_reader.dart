@@ -271,12 +271,20 @@ class _KahfReaderScreenState extends State<KahfReaderScreen>
     await _controller.runJavaScript(
       'window.setReaderAppearance('
       '${jsonEncode(ReaderPalette.current(context).id)}, '
-      '${jsonEncode(app.lang)});',
+      '${jsonEncode(app.lang)}, '
+      '${app.kahfTranslation}, '
+      '${app.textScale});',
     );
   }
 
   void _selectPalette(AppState app, ReaderPalette selected) {
     app.readerPalette = selected.id;
+    _syncAppearance();
+    _showChromeTemporarily();
+  }
+
+  void _toggleTranslation(AppState app) {
+    app.kahfTranslation = !app.kahfTranslation;
     _syncAppearance();
     _showChromeTemporarily();
   }
@@ -471,9 +479,17 @@ class _KahfReaderScreenState extends State<KahfReaderScreen>
                                     ),
                                   ],
                                 ),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
+                                Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  runSpacing: 6,
                                   children: [
+                                    KahfTranslationToggle(
+                                      label: kz ? 'Аударма' : 'Перевод',
+                                      selected: app.kahfTranslation,
+                                      palette: palette,
+                                      onTap: () => _toggleTranslation(app),
+                                    ),
                                     for (final option in ReaderPalette.options)
                                       Padding(
                                         padding: const EdgeInsets.symmetric(
@@ -598,4 +614,58 @@ class _KahfReaderScreenState extends State<KahfReaderScreen>
       ),
     );
   }
+}
+
+/// Переключатель «мусхаф / перевод смыслов» в верхней панели читалки.
+class KahfTranslationToggle extends StatelessWidget {
+  const KahfTranslationToggle({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final ReaderPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    toggled: selected,
+    child: InkWell(
+      key: const ValueKey('kahf-translation-toggle'),
+      borderRadius: BorderRadius.circular(100),
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? palette.accent.withValues(alpha: .16) : null,
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+            color: selected ? palette.accent : palette.divider,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selected ? Icons.check : Icons.translate,
+              size: 17,
+              color: palette.ink,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: JType.ui(13.5, w: FontWeight.w600, color: palette.ink),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

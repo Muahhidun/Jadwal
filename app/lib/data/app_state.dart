@@ -391,6 +391,11 @@ class AppState extends ChangeNotifier {
       _set(() => _prefs.setBool('showTranslation', v));
   set showFaz(bool v) => _set(() => _prefs.setBool('showFaz', v));
 
+  /// Перевод смыслов в читалке аль-Кахф. По умолчанию — только мусхаф.
+  bool get kahfTranslation => _prefs.getBool('kahfTranslation') ?? false;
+  set kahfTranslation(bool v) =>
+      _set(() => _prefs.setBool('kahfTranslation', v));
+
   set lang(String v) => _set(() => _prefs.setString('lang', v));
   set theme(String v) => _set(() => _prefs.setString('theme', v));
   set homeScene(HomeScene v) =>

@@ -189,6 +189,53 @@
       color: var(--muted);
       font: 500 clamp(9px, 2.5vw, 12px)/1.3 -apple-system, BlinkMacSystemFont, sans-serif;
     }
+    /* Перевод: аят по-арабски, под ним смысл. Листается вбок по тем же
+       страницам мусхафа, длинная страница прокручивается вверх. */
+    body.translation .page-slot {
+      align-items: flex-start;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    body.translation .page-slot::-webkit-scrollbar { display: none; }
+    body.translation .page {
+      display: block;
+      height: auto;
+      min-height: 100%;
+      overflow: visible;
+      padding: 8px 14px 46px;
+    }
+    .ayah {
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .ayah-arabic {
+      direction: rtl;
+      text-align: right;
+      font-family: UthmanicHafs, serif;
+      font-size: calc(25px * var(--text-scale, 1));
+      line-height: 1.85;
+      color: var(--ink);
+    }
+    .ayah-meaning, .ayah-note, .translation-credit {
+      direction: ltr;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .ayah-meaning {
+      margin-top: 8px;
+      color: var(--ink);
+      font-size: calc(16px * var(--text-scale, 1));
+      line-height: 1.5;
+    }
+    .ayah-number { color: var(--accent); font-weight: 700; }
+    .ayah-note, .translation-credit {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: calc(12.5px * var(--text-scale, 1));
+      line-height: 1.45;
+    }
     .notice, .error {
       direction: ltr;
       flex: 0 0 100vw;
@@ -217,6 +264,7 @@
 
   <!-- Текст и шрифты суры встроены в приложение: читается без интернета. -->
   <script src="kahf/kahf_data.js"></script>
+  <script src="kahf/kahf_translation.js"></script>
   <script>
     const API = 'https://api.quran.com/api/v4';
     const LOCAL_FONTS = 'kahf';
@@ -224,6 +272,7 @@
     const reader = document.getElementById('reader');
     let currentTheme = 'paper';
     let currentLocale = 'ru';
+    let showTranslation = false;
     let pageData = [];
     let renderedPages = [];
     const loadedFonts = new Set();
@@ -311,6 +360,7 @@
         'landscape',
         window.innerWidth > window.innerHeight,
       );
+      document.body.classList.toggle('translation', showTranslation);
     }
 
     function fitPage(page) {
@@ -328,6 +378,38 @@
         if (fits) low = size; else high = size;
       }
       for (const line of lines) line.style.fontSize = `${low}px`;
+    }
+
+    function addBlock(parent, className, text) {
+      const block = document.createElement('div');
+      block.className = className;
+      block.textContent = text;
+      parent.appendChild(block);
+      return block;
+    }
+
+    // Текст перевода выводится ровно так, как опубликован на QuranEnc.com.
+    function renderTranslation(page, entry) {
+      const data = window.KAHF_TRANSLATION[currentLocale];
+      for (const verse of entry.verses) {
+        const [surah, number] = verse.verse_key.split(':');
+        if (surah !== '18') continue;
+        const ayah = document.createElement('article');
+        ayah.className = 'ayah';
+        ayah.dataset.verse = verse.verse_key;
+        addBlock(ayah, 'ayah-arabic',
+          verse.words.map((word) => word.text_qpc_hafs || '').join(' '));
+        const meaning = addBlock(ayah, 'ayah-meaning', data.verses[number]);
+        const label = document.createElement('span');
+        label.className = 'ayah-number';
+        label.textContent = `${number}. `;
+        meaning.prepend(label);
+        if (data.footnotes[number]) {
+          addBlock(ayah, 'ayah-note', data.footnotes[number]);
+        }
+        page.appendChild(ayah);
+      }
+      addBlock(page, 'translation-credit', data.credit);
     }
 
     function render() {
@@ -353,6 +435,14 @@
             <div class="kahf-intro-body">${text.reminder}<br>${text.virtue}</div>
             <div class="kahf-intro-source">${text.source}</div>`;
           page.appendChild(intro);
+        }
+
+        if (showTranslation) {
+          renderTranslation(page, entry);
+          slot.appendChild(page);
+          reader.appendChild(slot);
+          renderedPages.push(page);
+          continue;
         }
 
         for (const verse of entry.verses) {
@@ -473,18 +563,23 @@
       reader.innerHTML = `<div class="error" dir="ltr">Не удалось загрузить страницы мусхафа. Проверьте интернет-соединение.<br><button onclick="location.reload()">Повторить</button></div>`;
     }
 
-    window.setReaderAppearance = (theme, locale) => {
+    window.setReaderAppearance = (theme, locale, translation = false, scale = 1) => {
       currentTheme = ['paper', 'monoLight', 'monoDark', 'softDark'].includes(theme)
         ? theme : 'paper';
       const nextLocale = locale === 'kz' ? 'kz' : 'ru';
-      const localeChanged = nextLocale !== currentLocale;
+      const nextTranslation = Boolean(translation && window.KAHF_TRANSLATION);
+      const contentChanged = nextLocale !== currentLocale ||
+        nextTranslation !== showTranslation;
+      // Страницу запоминаем до смены вёрстки.
+      const index = currentPageIndex();
       currentLocale = nextLocale;
+      showTranslation = nextTranslation;
+      document.documentElement.style.setProperty('--text-scale', scale);
       document.body.className = currentTheme;
       applyOrientation();
-      if (localeChanged && pageData.length) {
-        const index = currentPageIndex();
+      if (contentChanged && renderedPages.length) {
         render();
-        requestAnimationFrame(() => reader.children[index]?.scrollIntoView());
+        reader.children[index]?.scrollIntoView({ behavior: 'instant', block: 'nearest' });
         return;
       }
       for (const page of renderedPages) {
