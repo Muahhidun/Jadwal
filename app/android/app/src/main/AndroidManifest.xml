@@ -1,7 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Runtime permissions used by foreground-only location and Android 13+ notifications. -->
+    <!-- Runtime permissions used by foreground-only approximate location and Android 13+ notifications. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- The prayer-time API and OpenStreetMap tiles are loaded over the network. -->

@@ -10,7 +10,6 @@ void main() {
 
     for (final permission in <String>[
       'android.permission.ACCESS_COARSE_LOCATION',
-      'android.permission.ACCESS_FINE_LOCATION',
       'android.permission.POST_NOTIFICATIONS',
       'android.permission.INTERNET',
       'android.permission.ACCESS_NETWORK_STATE',
@@ -27,6 +26,16 @@ void main() {
         reason: '$permission must be present in the release manifest',
       );
     }
+  });
+
+  test('точное и фоновое местоположение не запрашиваются', () {
+    // Городу и Кибле хватает приблизительного; за точное Google Play требует
+    // отдельное обоснование, а в «Безопасности данных» заявлено приблизительное.
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    expect(manifest, isNot(contains('ACCESS_FINE_LOCATION')));
+    expect(manifest, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
   });
 
   test('release manifest restores scheduled notifications after reboot', () {
