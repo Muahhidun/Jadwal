@@ -72,8 +72,18 @@ class FitLine extends StatelessWidget {
 /// Текст на несколько строк, который переносится только между словами: если
 /// самое длинное слово не входит в строку, весь текст становится мельче.
 class FitWords extends StatelessWidget {
-  const FitWords(this.text, {super.key, required this.style, this.maxLines});
+  const FitWords(
+    this.text, {
+    super.key,
+    required this.style,
+    this.maxLines,
+    this.alongside = '',
+  });
   final String text;
+
+  /// Подпись соседней кнопки той же ширины: обе уменьшаются одинаково
+  /// (только для одной строки).
+  final String alongside;
   final TextStyle style;
   final int? maxLines;
 
@@ -83,7 +93,9 @@ class FitWords extends StatelessWidget {
       final scaler = MediaQuery.textScalerOf(context);
       final painter = TextPainter(
         text: TextSpan(
-          text: text.split(RegExp(r'[ \n]+')).join('\n'),
+          text: maxLines == 1
+              ? '$text\n$alongside'
+              : text.split(RegExp(r'[ \n]+')).join('\n'),
           style: DefaultTextStyle.of(context).style.merge(style),
         ),
         textScaler: scaler,

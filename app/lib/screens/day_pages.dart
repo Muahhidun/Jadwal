@@ -1264,6 +1264,7 @@ class _ConsistencyPage extends StatelessWidget {
                 child: _PagesButton(
                   icon: CupertinoIcons.bell,
                   label: s.remindersBtn,
+                  alongside: kz ? 'Баптаулар' : 'Настройки',
                   c: c,
                   onTap: () => RemindersScreen.open(context),
                 ),
@@ -1274,6 +1275,7 @@ class _ConsistencyPage extends StatelessWidget {
                   icon: CupertinoIcons.gear,
                   key: app.navigationGuide.target('page-settings'),
                   label: kz ? 'Баптаулар' : 'Настройки',
+                  alongside: s.remindersBtn,
                   c: c,
                   onTap: () => _showPagesSettings(context),
                 ),
@@ -1295,7 +1297,10 @@ class _PagesButton extends StatelessWidget {
     required this.c,
     required this.onTap,
     this.compact = false,
+    this.alongside,
   });
+
+  final String? alongside;
 
   final IconData icon;
   final String label;
@@ -1331,10 +1336,17 @@ class _PagesButton extends StatelessWidget {
               Icon(icon, size: 16, color: c.ink),
               const SizedBox(width: 7),
               Flexible(
-                child: FitLine(
-                  label,
-                  style: JType.ui(13.5, w: FontWeight.w700, color: c.ink),
-                ),
+                child: alongside == null
+                    ? FitLine(
+                        label,
+                        style: JType.ui(13.5, w: FontWeight.w700, color: c.ink),
+                      )
+                    : FitWords(
+                        label,
+                        alongside: alongside!,
+                        maxLines: 1,
+                        style: JType.ui(13.5, w: FontWeight.w700, color: c.ink),
+                      ),
               ),
             ],
           ),
